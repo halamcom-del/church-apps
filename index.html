@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>교회 사역 앱</title>
+<meta name="description" content="목자·인도자·설교자·새가족 담당을 위한 무료 앱 네 가지. 설치 없이 열고, 기록은 내 기기에만 저장됩니다.">
+<meta name="theme-color" content="#3A2C6E">
+<link rel="icon" href="mokjang/icons/icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --ground: #F3F3F6; --surface: #FFFFFF; --line: #E4E3EA;
+    --ink: #1C1B22; --ink-2: #4A4857; --ink-3: #6B6878;
+    --season: #3A2C6E; --on-season: #FFFFFF;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ground: #141319; --surface: #1E1D25; --line: #2F2D38; --ink: #F1F0F5; --ink-2: #C9C6D4; --ink-3: #A29FB0; --season: #2A2050; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    font-size: 18px; line-height: 1.6; word-break: keep-all;
+  }
+  header { background: var(--season); color: var(--on-season); padding: 40px 20px 72px; }
+  header .wrap, main { max-width: 720px; margin: 0 auto; }
+  header p.kicker { margin: 0 0 6px; font-size: 15px; font-weight: 650; opacity: .8; letter-spacing: .02em; }
+  h1 { margin: 0; font-size: 32px; line-height: 1.25; font-weight: 800; }
+  header p.lead { margin: 12px 0 0; font-size: 18px; opacity: .9; max-width: 34em; }
+  main { padding: 0 16px 48px; margin-top: -44px; }
+  .apps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  @media (min-width: 640px) { .apps { grid-template-columns: 1fr 1fr; } }
+  .app a {
+    display: flex; gap: 16px; align-items: flex-start; height: 100%;
+    padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line);
+    color: inherit; text-decoration: none; box-shadow: 0 1px 2px rgba(20, 18, 30, .06), 0 6px 20px rgba(20, 18, 30, .05);
+    border-top: 4px solid var(--c);
+  }
+  .app a:hover { border-color: var(--c); }
+  .app a:focus-visible { outline: 3px solid var(--c); outline-offset: 2px; }
+  .app img { width: 56px; height: 56px; border-radius: 14px; flex: 0 0 auto; }
+  .app h2 { margin: 0; font-size: 21px; font-weight: 780; }
+  .app .who { margin: 2px 0 6px; font-size: 15px; font-weight: 650; color: var(--c); }
+  .app .what { margin: 0; font-size: 16px; color: var(--ink-2); }
+  @media (prefers-color-scheme: dark) { .app .who { color: var(--ct); } }
+  section.info { margin-top: 28px; padding: 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+  section.info h2 { margin: 0 0 10px; font-size: 20px; }
+  section.info h3 { margin: 16px 0 4px; font-size: 17px; }
+  section.info p, section.info li { color: var(--ink-2); font-size: 17px; }
+  section.info ol { margin: 0; padding-left: 1.3em; }
+  section.info p { margin: 0; }
+  footer { margin-top: 24px; text-align: center; font-size: 14px; color: var(--ink-3); }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="kicker">무료 · 설치 없이 · 인터넷 없이도</p>
+    <h1>교회 사역 앱</h1>
+    <p class="lead">필요한 앱을 눌러 여세요. 모든 기록은 내 휴대폰(컴퓨터) 안에만 저장되고, 어디에도 보내지지 않습니다.</p>
+  </div>
+</header>
+<main>
+  <ul class="apps">
+    <li class="app" style="--c:#2F6B45; --ct:#7FC79A">
+      <a href="mokjang/"><img src="mokjang/icons/icon-192.png" alt="">
+        <div><h2>목장 수첩</h2><p class="who">목자</p><p class="what">출석, 기도제목, 심방과 돌봄을 3분 안에 기록하고 챙길 분을 놓치지 않게 돕습니다.</p></div></a>
+    </li>
+    <li class="app" style="--c:#8A5A12; --ct:#E2B56B">
+      <a href="conti/"><img src="conti/icons/icon-192.png" alt="">
+        <div><h2>찬양 콘티</h2><p class="who">찬양 인도자 · 찬양팀</p><p class="what">콘티를 짜고, 키와 코드를 바꾸고, 팀에 링크 하나로 보냅니다. 큰 글씨 연주 화면.</p></div></a>
+    </li>
+    <li class="app" style="--c:#7A2335; --ct:#E88A9C">
+      <a href="sermon/"><img src="sermon/icons/icon-192.png" alt="">
+        <div><h2>설교 워크벤치</h2><p class="who">설교자</p><p class="what">본문 연구부터 원고, 예상 설교 시간, 강단 화면, 목장 나눔지까지 한 곳에서.</p></div></a>
+    </li>
+    <li class="app" style="--c:#23607A; --ct:#7CC0DC">
+      <a href="newcomer/"><img src="newcomer/icons/icon-192.png" alt="">
+        <div><h2>새가족 돌봄</h2><p class="who">새가족 담당 · 바나바</p><p class="what">등록부터 목장 정착까지, 연락할 때와 심방을 놓치지 않게 챙깁니다.</p></div></a>
+    </li>
+  </ul>
+
+  <section class="info">
+    <h2>휴대폰에 앱처럼 설치하기</h2>
+    <p>앱을 연 다음, 아래처럼 하면 홈 화면에 아이콘이 생깁니다. 한 번 설치하면 인터넷이 없어도 열립니다.</p>
+    <h3>안드로이드 (크롬 · 삼성 인터넷)</h3>
+    <ol><li>오른쪽 위(또는 아래) 메뉴 <b>⋮</b> 또는 <b>≡</b></li><li><b>앱 설치</b> 또는 <b>홈 화면에 추가</b></li></ol>
+    <h3>아이폰 (사파리)</h3>
+    <ol><li>아래쪽 <b>공유</b> 버튼(네모에 화살표)</li><li><b>홈 화면에 추가</b></li></ol>
+    <h3>꼭 알아 두세요</h3>
+    <p>기록은 그 기기에만 있습니다. 휴대폰을 바꾸거나 잃어버릴 때를 위해 앱의 <b>백업</b>을 가끔 받아 두세요.</p>
+  </section>
+  <footer>같은 주소를 여러 분이 써도 서로의 기록은 보이지 않습니다.</footer>
+</main>
+</body>
+</html>

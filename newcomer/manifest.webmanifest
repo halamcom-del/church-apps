@@ -1,0 +1,26 @@
+{
+  "name": "새가족 돌봄 — 등록부터 목장 정착까지, 심방까지",
+  "short_name": "새가족 돌봄",
+  "description": "새가족 담당 교역자를 위한 오프라인 앱. 환영 연락, 4주 교육, 만남, 목장 정착과 병원·가정 심방을 놓치지 않게 알려 줍니다. 모든 기록은 기기에만 저장됩니다.",
+  "id": "./",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "ko",
+  "dir": "ltr",
+  "background_color": "#F3F3F6",
+  "theme_color": "#23607A",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "새가족", "url": "./#/people", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "심방", "url": "./#/care", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "안내 데스크 모드", "short_name": "데스크", "url": "./#/desk", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

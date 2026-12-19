@@ -1,0 +1,25 @@
+{
+  "name": "설교 워크벤치 — 본문 연구부터 강단까지",
+  "short_name": "설교 워크벤치",
+  "description": "본문 연구, 원어 카드, 전승 비교, 원고와 예상 설교 시간, 강단 모드, 옵시디언·A4·목장 나눔지 내보내기. 모든 기록은 기기에만 저장됩니다.",
+  "id": "./",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "ko",
+  "dir": "ltr",
+  "background_color": "#F3F3F6",
+  "theme_color": "#7A2335",
+  "categories": ["books", "education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "설교", "url": "./#/sermons", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "계획", "url": "./#/plan", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
