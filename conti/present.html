@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가사 화면 · 찬양 콘티</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; cursor: none; }
+  body { font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  #txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 5vh 6vw; box-sizing: border-box; line-height: 1.38; font-weight: 700; letter-spacing: -.01em; word-break: keep-all; transition: opacity .18s; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  #txt p { margin: 0; }
+  #txt .t { font-size: .42em; opacity: .7; font-weight: 600; margin-bottom: .6em; }
+  #txt.off { opacity: 0; }
+  #help { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px; text-align: center; font-size: 15px; color: #999; transition: opacity .4s; }
+  body.ready #help { opacity: 0; }
+  #fs { position: absolute; top: 12px; right: 12px; padding: 10px 16px; font-size: 15px; border-radius: 999px; border: 1px solid #555; background: #111; color: #ddd; cursor: pointer; opacity: .0; transition: opacity .2s; }
+  body:hover #fs { opacity: .9; cursor: pointer; }
+  body:hover { cursor: default; }
+</style>
+</head>
+<body>
+<div id="txt" class="off"></div>
+<button id="fs" type="button">전체 화면 (F)</button>
+<p id="help">찬양 콘티의 조종 화면에서 가사를 누르면 여기에 나타납니다. 이 창을 프로젝터 화면으로 옮긴 뒤 두 번 누르거나 F를 눌러 전체 화면으로 만드세요.</p>
+<script src="js/present.js"></script>
+</body>
+</html>
