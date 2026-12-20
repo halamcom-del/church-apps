@@ -1,5 +1,5 @@
 /* =========================================================================
-   찬양 콘티 2.1 — 샘플 데이터
+   찬양 콘티 2.3 — 샘플 데이터
    곡 6개의 가사·코드는 이 앱을 위해 새로 지은 예시입니다(실제 찬양곡 아님, 자유 사용).
    사람 이름은 모두 가상입니다. 날짜는 오늘 기준으로 계산합니다.
    ========================================================================= */
@@ -128,7 +128,7 @@
     function mk(id, name, date, leader, items, extra) {
       var s = PC.normalizeSet(Object.assign({
         id: id, name: name, date: date, leader: leader, team: team,
-        items: items.map(function (x, i) { return { id: id + '_i' + i, songId: x[0], key: x[1] || '', capo: x[2] == null ? 'auto' : x[2], form: x[3] || '', note: x[4] || '' }; }),
+        items: items.map(function (x, i) { return { id: id + '_i' + i, songId: x[0], key: x[1] || '', capo: x[2] == null ? 'auto' : x[2], form: x[3] || '', note: x[4] || '', trans: x[5] || null }; }),
         createdAt: stamp, updatedAt: stamp
       }, extra || {}));
       db.sets.push(s);
@@ -137,8 +137,8 @@
     mk('set_s0', '주일 2부 예배', S(0), '김은솔', [
       ['song_s1', 'G', 'auto', '', '밝게 시작. 인트로 2번 돌고 바로 1절'],
       ['song_s5', 'A', 'auto', 'I - V1 - P - C - V2 - P - C - C - O', '2절은 싱어 둘이 화음'],
-      ['song_s6', 'Bb', 'auto', '', '설교 전 마지막 곡. 후렴 반복은 인도자 신호'],
-      ['song_s3', 'Em', 'auto', '', '기도 시간 배경. 브릿지 후 후렴은 피아노만']
+      ['song_s6', 'Bb', 'auto', '', '설교 전 마지막 곡. 후렴 반복은 인도자 신호', { kind: 'pad', text: '건반 패드 4마디, 인도자 짧은 멘트' }],
+      ['song_s3', 'Em', 'auto', '', '기도 시간 배경. 브릿지 후 후렴은 피아노만', { kind: 'pray', text: '설교 후 합심 기도로 이어 감' }]
     ], { scripture: '이사야 9:2-7', theme: '빛, 기다림', memo: '리허설 주일 오전 9:30 · 본당' });
     mk('set_s1', '성탄 전야 예배', S(4), '윤가람', [
       ['song_s2', 'D', 'auto', '', '촛불 점화 때'],

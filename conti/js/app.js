@@ -1,18 +1,18 @@
 /* =========================================================================
-   찬양 콘티 2.1 — app (상태 · 라우터 · 이벤트 · 시트 · 공유 · PWA)
+   찬양 콘티 2.3 — app (상태 · 라우터 · 이벤트 · 시트 · 공유 · PWA)
    ========================================================================= */
 (function (root) {
   'use strict';
   var PC = root.PC, M = PC.Music, R = PC.Reports, esc = PC.esc, I = PC.icon, V = PC.Views;
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   var APP_COLOR = { band: '#8A5A12', tint: '#E0B062', soft: '#F6ECDB' };
 
   var wide = root.matchMedia && matchMedia('(min-width: 900px)').matches;
   var App = PC.App = {
     VERSION: VERSION, wide: wide, db: PC.emptyDB(), season: null, seasonFixed: false, installPrompt: null, recv: null,
     ui: {
-      openItems: {}, pickQ: '', pickTag: '', songQ: '', songTag: '', songSort: 'title', songMode: wide ? 'both' : 'edit', previewKey: '',
-      exp: { type: 'summary', titles: true, sections: false, shape: false, chords: true, numbers: false }, usage: 'year', installDismissed: false
+      openItems: {}, pickQ: '', pickTag: '', songQ: '', songTag: '', songSort: 'title', songMode: wide ? 'both' : 'edit', previewKey: '', songLyrics: false,
+      exp: { type: 'summary', titles: true, sections: false, shape: false, chords: true, chordMode: '' }, usage: 'year', installDismissed: false
     },
     route: { name: 'home', id: '' }
   };
@@ -92,7 +92,7 @@
       html = V.receive(App.recv);
     } else {
       var fn = V[r.name];
-      if (!fn || /^(band|field|seg|empty|keyOptions|picker|exportText|rangeOf|datalists|setEditor|songEditor|exportView|receive|EXPORTS)$/.test(r.name)) fn = V.home;
+      if (!fn || /^(band|field|seg|empty|keyOptions|picker|exportText|rangeOf|datalists|setEditor|songEditor|exportView|receive|EXPORTS|songPreviewSheet|av)$/.test(r.name)) fn = V.home;
       html = fn();
     }
     var y = root.scrollY;
@@ -197,7 +197,11 @@
     '.pg{page-break-after:always}.pg:last-child{page-break-after:auto}.two-col .csheet{columns:2;column-gap:10mm}' +
     '.sec{break-inside:avoid;margin:0 0 8pt}.sec-label{font-size:9.5pt;margin:0 0 2pt;color:#555;font-weight:600}.sec-label b{display:inline-block;min-width:16pt;margin-right:4pt;padding:0 3pt;border:1px solid #888;border-radius:3pt;text-align:center;color:#111}.sec-label small{color:#999}' +
     '.ln{display:flex;flex-wrap:wrap;align-items:flex-end;font-size:12pt;line-height:1.25;min-height:1.2em}.ln.gap{min-height:6pt}.ln.cmt{color:#777;font-style:italic;font-size:10pt}.ln.instr{gap:6pt}' +
-    '.sg{display:inline-flex;flex-direction:column;white-space:pre}.ch{font-style:normal;font-weight:700;font-size:10.5pt;color:#8A5A12;padding-right:4pt;white-space:pre}.lyrics-only .ch{display:none}.bar{color:#aaa}';
+    '.sg{display:inline-flex;flex-direction:column;white-space:pre}.ch{font-style:normal;font-weight:700;font-size:10.5pt;color:#8A5A12;padding-right:4pt;white-space:pre}.lyrics-only .ch{display:none}.bar{color:#aaa}' +
+    '.ptrans td{font-size:9.5pt;color:#555;font-style:italic;border-top:0;border-bottom:0}.ptr{color:#555;font-style:italic}' +
+    '.lyr-pg h1{font-size:20pt}.lyr-song{break-inside:avoid-page;margin:0 0 14pt}.lyr-song h2{font-size:15pt;border-bottom:1px solid #ccc;padding-bottom:2pt;margin:0 0 6pt}' +
+    '.lyr-sec{break-inside:avoid;margin:0 0 7pt}.lyr-sec h4{font-size:9.5pt;color:#666;margin:0 0 1pt;font-weight:600}.lyr-sec h4 small{color:#999}.lyr-sec p{font-size:13.5pt;line-height:1.5;margin:0}.lyr-sec p.gap{height:5pt}' +
+    '.lyr-trans{font-size:10pt;color:#666;font-style:italic;margin:0 0 6pt}';
 
   /* ---------------------------------------------------------------- 백업·복원 */
   function backupObj() { var o = JSON.parse(JSON.stringify(App.db)); o.exportedAt = PC.now().toISOString(); return o; }
@@ -422,10 +426,10 @@
   }
   function rerenderPreview(song) {
     var box = $('.cp-preview'); if (!box) return;
-    var sheet = $('.csheet', box);
+    var sheet = $('.sv-sheet', box);
     var pk = App.ui.previewKey && M.isMinorKey(App.ui.previewKey) === M.isMinorKey(song.originalKey) ? App.ui.previewKey : song.originalKey;
-    var html = R.sheetHtml(M.parseChart(song.chordpro), { semis: M.rawDiff(song.originalKey, pk), flat: M.preferFlat(pk) });
-    if (sheet) sheet.outerHTML = html;
+    if (sheet) sheet.outerHTML = V.songPreviewSheet(song, pk);
+    $$('[data-act="chord-mode"]', box).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === App.db.settings.view.chordMode)); });
   }
 
   /* ---------------------------------------------------------------- 내보내기 */
@@ -435,6 +439,7 @@
     if (t === 'md') return { text: R.markdown(db, set), file: base + '.md', mime: 'text/markdown;charset=utf-8' };
     if (t === 'cho') return { text: R.chordproBundle(db, set), file: base + '.cho', mime: 'text/plain;charset=utf-8' };
     if (t === 'print') return { text: standaloneHtml(set.name, R.printHtml(db, set, App.ui.exp)), file: base + ' 악보.html', mime: 'text/html;charset=utf-8', share: R.summary(db, set) };
+    if (t === 'lyrics') return { text: standaloneHtml(set.name + ' 가사', R.lyricsHtml(db, set)), file: base + ' 가사만.html', mime: 'text/html;charset=utf-8', share: R.lyricsText(db, set) };
     return { text: R.summary(db, set), file: base + ' 요약.txt', mime: 'text/plain;charset=utf-8' };
   }
   function usageRange() { return V.rangeOf(App.ui.usage); }
@@ -477,6 +482,16 @@
       }
       case 'add-to-set': { var s0 = PC.byId(db.songs, d.song); if (set && s0) { addItem(set, s0); refresh(); toast('"' + s0.title + '"을(를) ' + set.name + '에 넣었습니다'); } break; }
       case 'toggle-item': App.ui.openItems[d.sub] = !App.ui.openItems[d.sub]; refresh(); break;
+      case 'trans-kind': {   /* 2.3 넘어가기 방법: 같은 것을 다시 누르면 지움 */
+        var ti = findItem(set, d.sub); if (!ti) return;
+        ti.trans.kind = ti.trans.kind === d.v ? '' : d.v;
+        touchSet(set); save(); refresh(); break;
+      }
+      case 'goto-trans': jumpTo('#tr-' + d.sub); setTimeout(function () { var x = $('#tr-' + d.sub + ' input'); if (x) x.focus({ preventScroll: true }); }, 400); break;
+      case 'chord-mode': { db.settings.view.chordMode = d.v; save(); var sg0 = App.route.name === 'song' ? PC.byId(db.songs, App.route.id) : null; if (sg0) rerenderPreview(sg0); else refresh(); break; }
+      case 'song-lyrics': { App.ui.songLyrics = !App.ui.songLyrics; el.setAttribute('aria-pressed', String(App.ui.songLyrics)); var sg1 = PC.byId(db.songs, App.route.id); if (sg1) rerenderPreview(sg1); break; }
+      case 'view-chordmode': db.settings.view.chordMode = d.v; save(); refresh(); break;
+      case 'exp-chordmode': App.ui.exp.chordMode = d.v; refresh(); break;
       case 'move-item': {
         var k = set.items.findIndex(function (x) { return x.id === d.sub; }), j = k + Number(d.v);
         if (k < 0 || j < 0 || j >= set.items.length) return;
@@ -548,12 +563,13 @@
 
       case 'export-type': App.ui.exp.type = d.v; refresh(); break;
       case 'exp-per': db.settings.perSlide = Number(d.v); save(); refresh(); break;
-      case 'export-share': { var p1 = exportPayload(set); if (App.ui.exp.type === 'print' || App.ui.exp.type === 'cho') shareFile(p1.text, p1.file, p1.mime); else shareText(set.name, p1.text); break; }
+      case 'export-share': { var p1 = exportPayload(set); if (App.ui.exp.type === 'print' || App.ui.exp.type === 'lyrics' || App.ui.exp.type === 'cho') shareFile(p1.text, p1.file, p1.mime); else shareText(set.name, p1.text); break; }
       case 'export-copy': { var p2 = exportPayload(set); copyText(p2.share || p2.text).then(function (ok) { toast(ok ? '복사했습니다' : '복사하지 못했습니다. 파일로 저장해 주세요'); }); break; }
       case 'export-file': { var p3 = exportPayload(set); download(p3.text, p3.file, p3.mime); toast('저장했습니다: ' + p3.file); break; }
       case 'export-print': {
         var t = App.ui.exp.type;
         if (t === 'print') printHtml(R.printHtml(db, set, App.ui.exp));
+        else if (t === 'lyrics') printHtml(R.lyricsHtml(db, set), 'lyr-print');
         else printHtml('<h1>' + esc(set.name) + '</h1><pre class="print-pre">' + esc(exportPayload(set).text) + '</pre>');
         break;
       }
@@ -636,9 +652,9 @@
   function applyBind(el) {
     var parts = el.getAttribute('data-bind').split('.'), kind = parts[0], key = parts[1], id = el.getAttribute('data-id'), sub = el.getAttribute('data-sub');
     var val = el.type === 'checkbox' ? el.checked : el.value, db = App.db, obj = null, set = null, song = null;
-    if (kind === 'set' || kind === 'item' || kind === 'team') {
+    if (kind === 'set' || kind === 'item' || kind === 'team' || kind === 'trans') {
       set = curSet(id); if (!set) return;
-      obj = kind === 'set' ? set : kind === 'item' ? findItem(set, sub) : set.team[Number(sub)];
+      obj = kind === 'set' ? set : kind === 'item' ? findItem(set, sub) : kind === 'trans' ? (findItem(set, sub) || {}).trans : set.team[Number(sub)];
       touchSet(set);
     } else if (kind === 'song' || kind === 'link') {
       song = PC.byId(db.songs, id); if (!song) return;
@@ -667,7 +683,7 @@
     if (el.hasAttribute('data-bind')) {
       applyBind(el);
       var b = el.getAttribute('data-bind');
-      if (b === 'set.date' || b === 'set.leader' || b === 'item.form' || b === 'song.bpm' || b === 'song.time' || b === 'song.form') refresh();
+      if (b === 'set.date' || b === 'set.leader' || b === 'item.form' || b === 'trans.text' || b === 'song.bpm' || b === 'song.time' || b === 'song.form') refresh();
       return;
     }
     var act = el.getAttribute('data-act-change');
@@ -680,14 +696,12 @@
       case 'preview-key': App.ui.previewKey = el.value; refresh(); break;
       case 'view-chords': v.chords = el.checked; save(); break;
       case 'view-shape': v.shape = el.checked; save(); break;
-      case 'view-numbers': v.numbers = el.checked; save(); break;
       case 'view-twocol': v.twoCol = el.checked; save(); break;
       case 'slide-titles': db.settings.slideTitles = el.checked; save(); break;
       case 'exp-titles': App.ui.exp.titles = el.checked; refresh(); break;
       case 'exp-sections': App.ui.exp.sections = el.checked; refresh(); break;
       case 'exp-shape': App.ui.exp.shape = el.checked; refresh(); break;
       case 'exp-chords': App.ui.exp.chords = el.checked; refresh(); break;
-      case 'exp-numbers': App.ui.exp.numbers = el.checked; refresh(); break;
       case 'restore': if (el.files[0]) handleRestoreFile(el.files[0]); el.value = ''; break;
       case 'import-songs': {
         var files = Array.prototype.slice.call(el.files); el.value = '';

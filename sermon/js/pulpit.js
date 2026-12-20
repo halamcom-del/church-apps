@@ -136,8 +136,8 @@
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
     if (e >= 60) {
       A().toast('강단 모드 ' + SB.formatDuration(e) + ' · 설교 기록에 남길까요?', '남기기', function () {
-        p.after.minutes = Math.round(e / 60); p.updatedAt = SB.now().toISOString(); A().save(); A().refresh();
-        A().toast('걸린 시간 ' + p.after.minutes + '분을 남겼습니다');
+        var d = SB.recordMinutes(p, e / 60); p.updatedAt = SB.now().toISOString(); A().save(); A().refresh();
+        A().toast(d.date + ' 걸린 시간 ' + d.minutes + '분을 남겼습니다');
       });
     }
   }

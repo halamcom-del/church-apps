@@ -1,5 +1,5 @@
 /* =========================================================================
-   절기 설교 플래너 1.0 — views (화면 HTML 문자열)
+   절기 설교 플래너 1.1 — views (화면 HTML 문자열)
    모든 사용자 입력은 esc()를 거칩니다.
    data-act = 클릭 동작, data-act-change = 값 바뀜 동작, data-bind = 입력 즉시 저장
    ========================================================================= */
@@ -9,6 +9,7 @@
   var A = function () { return LP.App; };
   function mode() { return LP.modeOf(A().db); }
   function info(iso) { return LP.dayInfo(iso, mode()); }
+  function pace() { return A().db.settings.prepPace; }
 
   /* ================================================================ 작은 조각 */
   function sectionHead(title, aside) { return '<div class="sec-head"><h2>' + title + '</h2>' + (aside || '') + '</div>'; }
@@ -37,7 +38,7 @@
   }
   function planItem(p, opts) {
     opts = opts || {};
-    var inf = info(p.date), s = LP.seriesOf(A().db, p), late = LP.lateness(p);
+    var inf = info(p.date), s = LP.seriesOf(A().db, p), late = LP.lateness(p, pace());
     return '<li><a class="item plan-item" href="#/p/' + esc(p.id) + '">' + dateBlock(p.date) +
       '<span class="main"><span class="title">' + esc(p.title || '제목 미정') + '</span>' +
       '<span class="meta">' + dot(inf) + esc([opts.noDay ? '' : dayLine(inf), p.worshipType, p.scripture].filter(Boolean).join(' · ')) + '</span>' +
@@ -104,7 +105,7 @@
 
     var box = root.Family && Family.peek('planner');
     if (box && box.items && box.items.length) out.push('<button class="notice" type="button" data-act="take-mailbox">' + I('inbox') + '<span><b>설교 워크벤치에서 ' + box.items.length + '편이 왔습니다.</b> 눌러서 계획에 합칩니다.</span>' + I('right') + '</button>');
-    var late = db.plans.filter(function (p) { return LP.lateness(p); }).sort(LP.byDate);
+    var late = db.plans.filter(function (p) { return LP.lateness(p, pace()); }).sort(LP.byDate);
     if (late.length) {
       out.push(sectionHead('준비를 서두를 설교', '<span class="count">' + late.length + '편</span>'));
       out.push('<ul class="list panel">' + late.slice(0, 4).map(function (p) { return planItem(p); }).join('') + '</ul>');
@@ -176,8 +177,9 @@
   /* ================================================================ 시리즈 */
   function seriesList() {
     var db = A().db, out = [];
-    out.push('<div class="plan-actions"><button class="btn primary" type="button" data-act="series-plan">' + I('layers') + '시리즈 계획 세우기</button></div>');
-    if (!db.series.length) out.push(empty('layers', '아직 시리즈가 없습니다', '"시리즈 계획 세우기"로 여러 주의 설교 자리를 한 번에 만듭니다.', ''));
+    out.push('<div class="plan-actions"><button class="btn primary" type="button" data-act="series-plan">' + I('layers') + '시리즈 계획 세우기</button>' +
+      '<button class="btn" type="button" data-act="expo-plan">' + I('book') + '연속 강해 나누기</button></div>');
+    if (!db.series.length) out.push(empty('layers', '아직 시리즈가 없습니다', '"시리즈 계획 세우기"로 여러 주의 설교 자리를 한 번에 만들거나, "연속 강해 나누기"로 성경 한 권을 장별로 나눕니다.', ''));
     else out.push('<ul class="series-cards">' + db.series.map(function (s) {
       var st = LP.seriesStats(db, s), pct = st.count ? Math.round(st.done / st.count * 100) : 0;
       return '<li><a class="panel series-card" href="#/series/' + esc(s.id) + '" style="--sc:' + s.color + '"><b>' + esc(s.name) + '</b>' +
@@ -219,9 +221,7 @@
     }).join('') + (r.note ? '<p class="hint">' + esc(r.note) + '</p>' : '') +
       '<button class="btn block" type="button" data-act="rcl-apply" data-id="' + esc(p.id) + '" data-v="all">' + I('book') + '네 본문을 모두 본문 칸에</button></section>'
       : '<p class="hint pad">' + (inf.sunday ? '이 주일은 큰 절기가 아니어서 여기 담긴 성서정과 본문이 없습니다. 본문을 자유롭게 정하세요.' : '평일 예배입니다. 본문을 자유롭게 정하세요.') + '</p>');
-    var checks = sectionHead('예배 준비', '<span class="count">' + LP.progress(p).done + ' / ' + LP.CHECKS.length + '</span>') + '<section class="panel checks">' + LP.CHECKS.map(function (c) {
-      return '<label class="check-row"><input type="checkbox" data-act-change="check" data-id="' + esc(p.id) + '" data-v="' + c.k + '"' + (p.checks[c.k] ? ' checked' : '') + '><span>' + esc(c.label) + '</span></label>';
-    }).join('') + '</section>';
+    var checks = prepSection(p) + orderSection(p);
     var notes = sectionHead('메모') + '<section class="panel form-panel">' +
       field('핵심 메시지 <em>(한 문장)</em>', textarea('p.bigIdea', p.id, p.bigIdea, '이 설교로 꼭 전하고 싶은 한 문장', 2)) +
       field('연구 메모', textarea('p.notes', p.id, p.notes, '원어, 배경, 참고할 책…', 4)) +
@@ -232,6 +232,59 @@
       '<button class="btn block" type="button" data-act="plan-dup" data-id="' + esc(p.id) + '">' + I('copy') + '다음 주로 복제</button>' +
       '<button class="btn danger block" type="button" data-act="plan-del" data-id="' + esc(p.id) + '">' + I('trash') + '이 계획 지우기</button></section>';
     return page(band('bar', esc(p.title || '제목 미정'), A().ui.back || '#/plans'), '<div class="editor-cols"><div>' + dayCard + basics + rcl + '</div><div>' + checks + notes + acts + '</div></div>');
+  }
+  /* 예배 준비: 거꾸로 세는 일정과 체크를 한곳에 */
+  function prepSection(p) {
+    var sch = LP.prepSchedule(p, pace()), done = sch.filter(function (x) { return x.done; }).length;
+    var rows = sch.map(function (x) {
+      var d = LP.parseISO(x.due), when = (d.getMonth() + 1) + '/' + d.getDate() + ' ' + LP.WD[d.getDay()] + ' · D-' + x.offset;
+      var badge = x.done ? '' : x.overdue ? '<span class="tag late-tag">늦음</span>' : x.today ? '<span class="tag today-tag">오늘</span>' : '';
+      return '<label class="check-row prep-row' + (x.overdue ? ' overdue' : '') + (x.today ? ' due-today' : '') + '"><input type="checkbox" data-act-change="' + (x.k === 'rehearsal' ? 'prep-done' : 'check') + '" data-id="' + esc(p.id) + '" data-v="' + x.k + '"' + (x.done ? ' checked' : '') + '>' +
+        '<span class="pr-main"><span>' + esc(x.label) + '</span><small>' + esc(when) + '</small></span>' + badge + '</label>';
+    }).join('');
+    return sectionHead('예배 준비 <small>거꾸로 세는 일정</small>', '<span class="count">' + done + ' / ' + sch.length + '</span>') +
+      '<section class="panel checks">' + rows + '<p class="hint prep-hint">설교일에서 거꾸로 센 마감일입니다 (' + (pace() === 'early' ? '여유 있게' : '기본') + '). 마지막 줄을 체크하면 준비 단계가 "완료"가 됩니다. 더보기 → 설정 → 준비 일정에서 바꿉니다.</p></section>';
+  }
+  /* 최근 4주 안에 부른 찬송 알림 */
+  function orderWarn(p) {
+    var reps = LP.hymnRepeats(A().db, p, 4);
+    return reps.length ? '<div class="ord-warn" role="note">' + I('alert', 'sm') + '<div><b>최근 4주 안에 부른 찬송</b><ul>' + reps.map(function (r) {
+      return '<li>' + esc(r.num) + '장 — ' + r.uses.map(function (u) { return '<a href="#/p/' + esc(u.id) + '">' + esc(LP.fmtShort(u.date) + ' ' + u.worshipType) + '</a>'; }).join(', ') + '</li>';
+    }).join('') + '</ul></div></div>' : '';
+  }
+  /* 예배 순서 · 담당자 */
+  function orderSection(p) {
+    var db = A().db, o = p.order || [], pid = esc(p.id);
+    var head = sectionHead('예배 순서 · 담당자', o.length ? '<span class="count">' + o.length + '개</span>' : '');
+    var leader = '<div class="field"><span>사회</span>' + input('p.leader', p.id, p.leader, '예: 김예시 장로') + '</div>';
+    if (!o.length) {
+      var prev = LP.lastOrderPlan(db, p), rec = LP.templateFor(p.worshipType);
+      return head + '<section class="panel form-panel order-empty">' + leader +
+        '<p class="hint">예배 순서와 맡은 분을 적어 두면 "예배 순서 예정표"(인쇄·카톡)로 나갑니다. 찬송은 번호만 적습니다.</p>' +
+        '<div class="ord-start">' + LP.ORDER_TEMPLATES.map(function (t) {
+          return '<button class="btn' + (t.v === rec ? ' primary' : '') + '" type="button" data-act="ord-template" data-id="' + pid + '" data-v="' + t.v + '">' + I('list') + t.label + ' 순서로 시작</button>';
+        }).join('') +
+        (prev ? '<button class="btn" type="button" data-act="ord-copy" data-id="' + pid + '">' + I('copy') + '지난 순서 복사 <small>' + esc(LP.fmtShort(prev.date) + ' ' + prev.worshipType) + '</small></button>' : '') +
+        '<button class="btn ghost" type="button" data-act="ord-add" data-id="' + pid + '">' + I('plus') + '빈 순서 하나</button></div></section>';
+    }
+    var warn = '<div class="ord-warn-box" aria-live="polite">' + orderWarn(p) + '</div>';
+    var kinds = LP.ORDER_KINDS;
+    var rows = o.map(function (x, i) {
+      var k = LP.orderKind(x.kind), at = ' data-id="' + pid + '" data-oid="' + esc(x.id) + '"';
+      var ph = x.kind === 'sermon' ? (p.title || '설교 제목') : x.kind === 'reading' ? (p.scripture || '본문') : '내용 (선택)';
+      return '<li class="ord-row k-' + x.kind + '"><div class="ord-top"><span class="ord-no">' + (i + 1) + '</span>' +
+        '<select class="select ord-kind" data-bind="o.kind"' + at + ' aria-label="' + (i + 1) + '번째 순서 종류">' + kinds.map(function (c) { return '<option value="' + c.k + '"' + (c.k === x.kind ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select>' +
+        (k && k.num ? '<label class="ord-num"><input class="input" inputmode="numeric" pattern="[0-9]*" maxlength="4" data-bind="o.num"' + at + ' value="' + esc(x.num) + '" aria-label="' + esc(k.label) + ' 번호"><span>' + k.num + '</span></label>' : '') +
+        '<span class="ord-move"><button class="icon-btn" type="button" data-act="ord-up"' + at + ' aria-label="위로"' + (i ? '' : ' disabled') + '>' + I('up') + '</button>' +
+        '<button class="icon-btn" type="button" data-act="ord-down"' + at + ' aria-label="아래로"' + (i < o.length - 1 ? '' : ' disabled') + '>' + I('down') + '</button>' +
+        '<button class="icon-btn" type="button" data-act="ord-del"' + at + ' aria-label="이 순서 빼기">' + I('x') + '</button></span></div>' +
+        '<div class="ord-bot"><input class="input" data-bind="o.text"' + at + ' value="' + esc(x.text) + '" placeholder="' + esc(ph) + '" aria-label="내용">' +
+        '<input class="input" data-bind="o.person"' + at + ' value="' + esc(x.person) + '" placeholder="맡은 분" aria-label="맡은 분"></div></li>';
+    }).join('');
+    return head + '<section class="panel form-panel order-panel">' + leader + warn + '<ol class="ord-list">' + rows + '</ol>' +
+      '<div class="ord-tools"><button class="btn" type="button" data-act="ord-add" data-id="' + pid + '">' + I('plus') + '순서 더하기</button>' +
+      '<button class="btn ghost" type="button" data-act="ord-clear" data-id="' + pid + '">' + I('trash') + '순서 비우기</button></div>' +
+      '<p class="hint">찬송가 장·교독문은 번호만 적습니다(가사는 적지 않습니다).</p></section>';
   }
 
   /* ================================================================ 내보내기 */
@@ -257,7 +310,29 @@
         btnRow('exp-md', 'file', '옵시디언 노트 (.md)', '표 + 한 편씩 · 체크리스트 · 성서정과') +
         btnRow('exp-print', 'print', 'A4로 인쇄 · PDF', '교역자 회의·당회 보고용 표') +
         btnRow('exp-ics', 'calendar', '캘린더 파일 (.ics)', '구글·애플·아웃룩 캘린더에 종일 일정으로') +
-        '</ul>' : empty('calendar', '이 기간에 계획이 없습니다', '기간을 바꿔 보세요.', '')));
+        '</ul>' : empty('calendar', '이 기간에 계획이 없습니다', '기간을 바꿔 보세요.', '')) + orderExport());
+  }
+  /* 예배 순서 예정표 (N주) · 찬송 사용 횟수 */
+  function orderPlans(db) {
+    var u = A().ui, t = LP.todayISO();
+    return LP.plansBetween(db, t, LP.addDays(t, u.ordWeeks * 7 - 1)).filter(function (p) { return p.worshipType === u.ordType; });
+  }
+  function orderTitle() { var u = A().ui; return '예배 순서 예정표 · ' + u.ordType + ' ' + u.ordWeeks + '주'; }
+  function orderExport() {
+    var app = A(), db = app.db, u = app.ui, list = orderPlans(db), t = LP.todayISO();
+    var types = LP.allTypes(db).filter(function (x) { return x === u.ordType || db.plans.some(function (p) { return p.worshipType === x; }); });
+    if (types.indexOf(u.ordType) < 0) types.unshift(u.ordType);
+    var withOrder = list.filter(function (p) { return (p.order && p.order.length) || p.leader; }).length;
+    var counts = LP.hymnCounts(db, LP.addDays(t, -364), LP.addDays(t, 28)).slice(0, 12);
+    return sectionHead('예배 순서 예정표') +
+      '<section class="panel form-panel"><div class="row2"><div class="field"><span>몇 주</span>' + seg('ord-weeks', u.ordWeeks, [{ v: 4, label: '4주' }, { v: 5, label: '5주' }]) + '</div>' +
+      field('예배', '<select class="select" data-act-change="ord-type">' + types.map(function (x) { return '<option' + (x === u.ordType ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>') + '</div>' +
+      '<p class="hint">' + list.length + '번 중 순서·담당자를 적은 것 ' + withOrder + '번 · 사회·대표기도·봉헌기도·찬송 번호·본문·설교 제목만 나갑니다 (메모는 빠짐).</p></section>' +
+      (list.length ? '<ul class="list panel">' + btnRow('ord-print', 'print', '예정표 A4로 인쇄 · PDF', '날짜·절기 / 사회 / 대표기도 / 봉헌기도 / 찬송 / 본문 / 설교 제목') +
+        btnRow('ord-share', 'message', '예정표 단톡방 문구', '이름과 번호만') + '</ul>' : '<p class="hint pad">이 기간에 ' + esc(u.ordType) + ' 계획이 없습니다.</p>') +
+      sectionHead('많이 부른 찬송', '<span class="count">지난 1년 + 다가오는 4주</span>') +
+      (counts.length ? '<section class="panel pad"><ol class="hymn-counts">' + counts.map(function (c) { return '<li><b>' + esc(c.num) + '장</b><span>' + c.count + '번</span><small>마지막 ' + esc(LP.fmtShort(c.last)) + '</small></li>'; }).join('') + '</ol></section>'
+        : '<p class="hint pad">예배 순서에 찬송 번호를 적으면 여기서 많이 부른 찬송을 셉니다.</p>');
   }
 
   /* ================================================================ 설교 워크벤치와 주고받기 */
@@ -291,9 +366,9 @@
     var app = A();
     return page(band('bar', '더보기', ''),
       '<ul class="list panel">' +
-      row('#/export', 'share', '내보내기', '단톡 문구 · 옵시디언 · A4 인쇄 · 캘린더') +
+      row('#/export', 'share', '내보내기', '단톡 문구 · 옵시디언 · A4 인쇄 · 캘린더 · 예배 순서 예정표') +
       row('#/exchange', 'send', '설교 워크벤치와 주고받기', '계획을 보내고, 준비 상황을 받기') +
-      row('#/settings', 'sliders', '설정', '설교자 · 예배 이름 · 글자 크기 · 색') +
+      row('#/settings', 'sliders', '설정', '설교자 · 예배 이름 · 글자 크기 · 색 · 준비 일정') +
       row('#/data', 'database', '데이터', '백업 · 복원 · 초안 파일 불러오기') +
       row('#/help', 'help', '도움말', '자주 묻는 질문') + '</ul>' +
       (app.installPrompt ? '<ul class="list panel"><li><button class="item" type="button" data-act="install"><span class="ico">' + I('install') + '</span><span class="main"><span class="title">홈 화면에 설치</span><span class="meta">앱처럼 열고, 인터넷 없이도 씁니다</span></span></button></li></ul>' : '') +
@@ -315,7 +390,11 @@
       '<section class="panel form-panel"><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
       '<div class="field"><span>글자 크기</span>' + seg('font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
       '<div class="field"><span>교회력</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div>' +
-      '<p class="hint">창조절 포함: 9월 첫 주일부터 대림절 전까지를 창조절로 셉니다.</p></section>');
+      '<p class="hint">창조절 포함: 9월 첫 주일부터 대림절 전까지를 창조절로 셉니다.</p></section>' +
+      sectionHead('준비 일정') +
+      '<section class="panel form-panel"><div class="field"><span>설교일에서 거꾸로 세기</span>' + seg('prep-pace', s.prepPace, [{ v: 'normal', label: '기본' }, { v: 'early', label: '여유 있게' }]) + '</div>' +
+      '<p class="hint">' + esc(LP.PREP_STEPS.map(function (x) { return x.label + ' D-' + (s.prepPace === 'early' ? x.early : x.normal); }).join(' · ')) + '</p>' +
+      '<p class="hint">주일 설교 기준 기본: 월 본문 확정 · 수 주해 · 금 원고 · 토 리허설. "여유 있게"는 하루~사흘 일찍 잡습니다. 홈의 "준비를 서두를 설교"도 이 일정을 따릅니다.</p></section>');
   }
   function data() {
     var app = A(), db = app.db, s = db.settings;
@@ -339,11 +418,14 @@
       ['우리 교회 예배 이름을 쓰려면?', '더보기 → 설정 → 예배 이름에서 "청년부 예배"처럼 더하세요. 계획을 만들 때 고를 수 있습니다.'],
       ['인터넷이 없어도 되나요?', '네. 한 번 열면 기기에 저장되어 비행기 모드에서도 열립니다. 기록도 기기 안에만 있습니다.'],
       ['다른 기기로 옮기려면?', '더보기 → 데이터 → 백업 파일 받기. 그 파일을 다른 기기에서 "백업에서 복원"으로 여세요.'],
+      ['예배 순서와 맡은 분은 어디에 적나요?', '계획 편집 화면 → 예배 순서 · 담당자. "주일 낮 예배 순서로 시작"이나 "지난 순서 복사"를 누르고 찬송 번호와 맡은 분을 적으세요. 최근 4주 안에 부른 찬송이면 알려 줍니다. 더보기 → 내보내기 → 예배 순서 예정표에서 4주·5주치를 인쇄하거나 단톡방에 보냅니다.'],
+      ['성경 한 권을 연속 강해하려면?', '시리즈 → 연속 강해 나누기. 성경과 장 범위, 첫 날, 한 편에 몇 장을 고르면 날짜별 미리보기가 나옵니다. 부활절·성탄절 같은 큰 절기와 한국 교회 기념 주일, 이미 계획이 있는 날은 건너뛸 수 있습니다.'],
+      ['준비 일정(D-6, D-4…)은 무엇인가요?', '설교일에서 거꾸로 센 마감일입니다. 기본은 월요일 본문 확정, 수요일 주해, 금요일 원고, 토요일 리허설입니다. 마감이 지난 단계는 빨갛게 보이고, 홈의 "준비를 서두를 설교"에도 나옵니다. 더보기 → 설정 → 준비 일정에서 "여유 있게"로 바꿀 수 있습니다.'],
       ['교역자 회의에 출력하려면?', '더보기 → 내보내기 → 기간(3달·교회력 한 해) → A4로 인쇄. PDF로 저장할 수도 있습니다.']
     ];
     return page(band('bar', '도움말', '#/more'), '<section class="panel faq">' + faq.map(function (f) { return '<details><summary>' + esc(f[0]) + I('down') + '</summary><p>' + esc(f[1]) + '</p></details>'; }).join('') + '</section>');
   }
 
   LP.Views = { band: band, home: home, year: year, plans: plans, seriesList: seriesList, seriesDetail: seriesDetail, editor: editor, exportView: exportView,
-    exchange: exchange, more: more, settings: settings, data: data, help: help, field: field, seg: seg, rangePlans: rangePlans, rangeTitle: rangeTitle, dayLine: dayLine, familyHtml: familyHtml };
+    exchange: exchange, more: more, settings: settings, data: data, help: help, field: field, seg: seg, rangePlans: rangePlans, rangeTitle: rangeTitle, dayLine: dayLine, orderPlans: orderPlans, orderTitle: orderTitle, orderWarn: orderWarn, familyHtml: familyHtml };
 })(typeof window !== 'undefined' ? window : globalThis);

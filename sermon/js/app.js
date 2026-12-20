@@ -1,17 +1,17 @@
 /* =========================================================================
-   설교 워크벤치 2.1 — app (상태 · 라우터 · 이벤트 · 시트 · 파일 · PWA)
+   설교 워크벤치 2.3 — app (상태 · 라우터 · 이벤트 · 시트 · 파일 · PWA)
    ========================================================================= */
 (function (root) {
   'use strict';
   var SB = root.SB, R = SB.Reports, B = SB.Bible, esc = SB.esc, I = SB.icon, V = SB.Views;
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   var APP_COLOR = { band: '#7A2335', tint: '#D98A98', soft: '#F6E6E9' };
   var WIDE_Q = '(min-width: 1100px)';
 
   var wide = root.matchMedia && matchMedia(WIDE_Q).matches;
   var App = SB.App = {
     VERSION: VERSION, wide: wide, db: SB.emptyDB(), season: null, seasonFixed: false, installPrompt: null,
-    ui: { step: 'info', list: { q: '', type: '', status: '', series: '' }, exp: { type: 'md', appendix: true, notes: true, passage: true }, year: 0, wordQ: '', installDismissed: false },
+    ui: { step: 'info', list: { q: '', type: '', status: '', series: '' }, exp: { type: 'md', appendix: true, notes: true, passage: true }, year: 0, wordQ: '', installDismissed: false, seeds: { q: '', kind: '', book: '', tag: '' }, allPlaces: false },
     route: { name: 'home', id: '' }
   };
   var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -64,7 +64,7 @@
   App.go = go;
 
   var TABS = [['home', '#/', 'home', '홈'], ['sermons', '#/sermons', 'book', '설교'], ['plan', '#/plan', 'calendar', '계획'], ['library', '#/library', 'map', '서재'], ['more', '#/more', 'more', '더보기']];
-  var TAB_OF = { home: 'home', sermons: 'sermons', s: 'sermons', export: 'sermons', plan: 'plan', library: 'library' };
+  var TAB_OF = { home: 'home', seeds: 'home', sermons: 'sermons', s: 'sermons', export: 'sermons', plan: 'plan', library: 'library' };
   function renderTabbar() {
     var cur = TAB_OF[App.route.name] || 'more';
     $('#tabbar').innerHTML = TABS.map(function (t) {
@@ -88,7 +88,7 @@
         html = V.exportView(p);
       }
     } else {
-      var fn = { home: V.home, sermons: V.sermons, plan: V.plan, library: V.library, more: V.more, settings: V.settings, data: V.data, help: V.help }[r.name] || V.home;
+      var fn = { home: V.home, seeds: V.seeds, sermons: V.sermons, plan: V.plan, library: V.library, more: V.more, settings: V.settings, data: V.data, help: V.help }[r.name] || V.home;
       html = fn();
     }
     var y = root.scrollY;
@@ -211,7 +211,7 @@
     if (R.isPackage(obj)) { importPackage(obj); return; }
     if (!isBackup(obj)) { toast('설교 워크벤치 백업 파일이 아닙니다'); return; }
     var next = SB.normalize(obj), cur = App.db;
-    confirmSheet('백업에서 복원', '지금 기록(설교 ' + cur.projects.length + '편)을 백업 내용(설교 ' + next.projects.length + '편)으로 바꿉니다.' + (obj.version === 1 ? '<br><small>1.0 버전 백업을 2.0 형식으로 옮깁니다. 예배 이름 몇 가지는 일반 이름으로 바뀝니다.</small>' : ''), '복원하기').then(function (ok) {
+    confirmSheet('백업에서 복원', '지금 기록(설교 ' + cur.projects.length + '편 · 씨앗 ' + cur.seeds.length + '개)을 백업 내용(설교 ' + next.projects.length + '편 · 씨앗 ' + next.seeds.length + '개)으로 바꿉니다.' + (obj.version === 1 ? '<br><small>1.0 버전 백업을 2.0 형식으로 옮깁니다. 예배 이름 몇 가지는 일반 이름으로 바뀝니다.</small>' : ''), '복원하기').then(function (ok) {
       if (!ok) return;
       var snap = snapshot();
       next.settings.onboarded = true;
@@ -248,18 +248,118 @@
     openSheet('새 설교', V.field('본문', '<input class="input" name="scripture" placeholder="예: 창 22:1-14" list="dl-books2" autocomplete="off" autofocus>') +
       '<datalist id="dl-books2">' + B.BOOKS.map(function (b) { return '<option value="' + b.name + ' ">'; }).join('') + '</datalist>' +
       V.field('제목 <em>(나중에 정해도 됩니다)</em>', '<input class="input" name="title" autocomplete="off">') +
-      V.field('설교일', '<input class="input" type="date" name="date" value="' + d + '">') +
-      '<div class="field"><span>예배</span><div class="chips">' + SB.allTypes(db).map(function (t, i) { return '<label class="chip"><input type="checkbox" name="types" value="' + esc(t) + '"' + (i === 0 ? ' checked' : '') + '>' + esc(t) + '</label>'; }).join('') + '</div></div>' +
+      '<div class="field"><span>설교 틀 <em>(대지 수와 안내, 목표 시간을 채워 줍니다)</em></span><div class="tpl-grid">' + SB.TEMPLATES.map(function (t, i) {
+        return '<label class="tpl"><input type="radio" name="tpl" value="' + t.v + '"' + (i === 0 ? ' checked' : '') + '><b>' + esc(t.label) + '</b><small>' + esc(t.hint) + (t.minutes ? ' · ' + t.minutes + '분' : '') + '</small></label>';
+      }).join('') + '</div></div>' +
+      '<div class="row2">' + V.field('설교일', '<input class="input" type="date" name="date" value="' + d + '">') +
+      V.field('목표 시간', '<select class="select" name="target">' + [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60].map(function (m) { return '<option value="' + m + '"' + (m === db.settings.targetMinutes ? ' selected' : '') + '>' + m + '분</option>'; }).join('') + '</select>') + '</div>' +
+      '<div class="field"><span>예배</span><div class="chips" id="new-types">' + SB.allTypes(db).map(function (t, i) { return '<label class="chip"><input type="checkbox" name="types" value="' + esc(t) + '"' + (i === 0 ? ' checked' : '') + '>' + esc(t) + '</label>'; }).join('') + '</div></div>' +
       (SB.allSeries(db).length ? V.field('시리즈 <em>(선택)</em>', '<select class="select" name="series"><option value="">없음</option>' + SB.allSeries(db).map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>') : ''),
       function (f) {
-        var p = SB.newProject(db, { scripture: (f.scripture || '').trim(), title: (f.title || '').trim(), date: f.date, worshipTypes: f.types && f.types.length ? f.types : ['주일예배'], series: f.series || '' });
-        var r = B.parseRef(p.scripture); if (r) p.scripture = B.formatRef(r);
+        var sc = (f.scripture || '').trim(), r = B.parseRef(sc); if (r) sc = B.formatRef(r);
+        var p = SB.newProject(db, { scripture: sc, title: (f.title || '').trim(), date: f.date, worshipTypes: f.types && f.types.length ? f.types : ['주일예배'], series: f.series || '', template: f.tpl, targetMinutes: f.target });
         db.projects.push(p); flush();
         lastSermon = ''; setTimeout(function () { go('#/s/' + p.id); }, 20);
         var same = SB.sameText(db, p);
         if (same.length) setTimeout(function () { toast('이 본문은 ' + SB.fmtShort(same[0].date) + '에도 설교했습니다', '열기', function () { go('#/s/' + same[0].id); }); }, 300);
       }, { ok: '만들기' });
   }
+  /* 설교 틀을 고르면 목표 시간·예배를 맞춰 보여 줌 */
+  function tplChanged(el) {
+    var t = SB.templateOf(el.value), form = el.form; if (!t || !form) return;
+    var sel = form.querySelector('[name="target"]'); if (sel) sel.value = String(t.minutes || App.db.settings.targetMinutes);
+    var box = $('#new-types', form); if (!box) return;
+    var want = t.type || SB.allTypes(App.db)[0];
+    if (!$$('input[name="types"]', box).some(function (i) { return i.value === want; })) {
+      var lab = document.createElement('label'); lab.className = 'chip';
+      lab.innerHTML = '<input type="checkbox" name="types" value="' + esc(want) + '">' + esc(want);
+      box.appendChild(lab);
+    }
+    $$('input[name="types"]', box).forEach(function (i) { i.checked = i.value === want; });
+  }
+
+  /* ---------------------------------------------------------------- 2.3 씨앗함 */
+  function seedSheet(s) {
+    var db = App.db, edit = !!s;
+    if (edit) { s.seenAt = SB.now().toISOString(); save(); }
+    var cur = s || { kind: 'thought', text: '', ref: '', tags: [], usedIn: [] };
+    var used = cur.usedIn.map(function (id) { return curP(id); }).filter(Boolean);
+    openSheet(edit ? '씨앗 고치기' : '설교 씨앗 담기',
+      '<textarea class="textarea seed-text" name="text" rows="3" autofocus placeholder="떠오른 생각·예화·본문·질문을 한 줄로&#10;예: 창 22:8 보다와 준비하다는 한 낱말 #여호와이레">' + esc(cur.text) + '</textarea>' +
+      '<div class="field"><span>종류</span><div class="chips">' + SB.SEED_KINDS.map(function (k) { return '<label class="chip"><input type="radio" name="kind" value="' + k.v + '"' + (k.v === cur.kind ? ' checked' : '') + '>' + esc(k.label) + '</label>'; }).join('') + '</div></div>' +
+      '<div class="row2">' + V.field('본문 <em>(선택)</em>', '<input class="input" name="ref" value="' + esc(cur.ref) + '" placeholder="예: 창 22:8" list="dl-books3" autocomplete="off">') +
+      V.field('태그 <em>(선택)</em>', '<input class="input" name="tags" value="' + esc(cur.tags.join(', ')) + '" placeholder="예: 감사, 성탄">') + '</div>' +
+      '<datalist id="dl-books3">' + B.BOOKS.map(function (b) { return '<option value="' + b.name + ' ">'; }).join('') + '</datalist>' +
+      '<p class="hint">글에 "창 22:8"처럼 구절을 적으면 본문으로, "#감사"처럼 적으면 태그로 알아봅니다.</p>' +
+      (used.length ? '<p class="hint">' + I('check', 'sm') + ' 넣은 설교: ' + used.map(function (x) { return '<a class="link" href="#/s/' + esc(x.id) + '">' + esc(x.title || x.scripture) + '</a>'; }).join(', ') + '</p>' : ''),
+      function (f) {
+        var text = (f.text || '').trim();
+        if (!text) { toast('한 줄은 적어 주세요'); return false; }
+        if (edit) {
+          var n = SB.makeSeed({ id: cur.id, text: text, kind: f.kind, ref: f.ref, tags: f.tags, createdAt: cur.createdAt, usedIn: cur.usedIn, seenAt: SB.now().toISOString() });
+          n.updatedAt = SB.now().toISOString();
+          var at = db.seeds.indexOf(cur); if (at >= 0) db.seeds[at] = n; else db.seeds.push(n); flush(); refresh(); toast('씨앗을 고쳤습니다');
+        } else {
+          db.seeds.push(SB.makeSeed({ text: text, kind: f.kind, ref: f.ref, tags: f.tags })); flush(); refresh();
+          toast('씨앗을 담았습니다 · 모두 ' + db.seeds.length + '개', App.route.name === 'seeds' ? '' : '씨앗함', function () { go('#/seeds'); });
+        }
+      }, { ok: edit ? '저장' : '담기', extra: edit ? '<button class="btn danger" type="button" data-sheet-act="seed-del" data-v="' + esc(cur.id) + '">' + I('trash') + '씨앗 지우기</button>' : '' });
+  }
+  function seedPickSheet(p) {
+    var db = App.db;
+    openSheet('씨앗 꺼내 쓰기', '<p class="confirm-text">"' + esc(p.title || p.scripture || '이 설교') + '"에 넣을 씨앗을 고르세요. 같은 본문·같은 책·같은 태그 씨앗이 먼저 나옵니다.</p>' +
+      (db.seeds.length > 5 ? '<label class="search">' + I('search') + '<input class="input" id="seed-pick-q" data-id="' + esc(p.id) + '" type="search" placeholder="씨앗 찾기" aria-label="씨앗 찾기"></label>' : '') +
+      '<div id="seed-pick-list">' + V.seedPickList(p, '') + '</div>' +
+      '<button class="btn block" type="button" data-act="seed-add">' + I('plus') + '새 씨앗 담기</button>', null);
+  }
+  function seedToSheet(seedId) {
+    var db = App.db, s = SB.byId(db.seeds, seedId); if (!s) return;
+    var up = SB.upcoming(db).slice(0, 8), pastL = SB.past(db).filter(function (x) { return !x.received; }).slice(0, 4);
+    function row(p) {
+      var m = SB.suggestSeeds(db, p).filter(function (x) { return x.seed === s; })[0], used = s.usedIn.indexOf(p.id) >= 0;
+      return '<li><button class="item" type="button" data-sheet-act="seed-into" data-id="' + esc(p.id) + '" data-v="' + esc(s.id) + '"><span class="main"><span class="title">' + esc(p.title || p.scripture || '제목 없는 설교') + '</span>' +
+        '<span class="meta">' + esc([SB.fmtShort(p.date) + ' ' + SB.relDay(p.date), p.scripture, '→ ' + SB.seedTarget(p, s).label].filter(Boolean).join(' · ')) + '</span></span>' +
+        '<span class="end">' + (used ? '<span class="tag ok">넣음</span>' : m && m.passage ? '<span class="tag season">같은 본문</span>' : m && m.score ? '<span class="tag new">어울림</span>' : '') + I('right') + '</span></button></li>';
+    }
+    openSheet('어느 설교에 넣을까요?', '<p class="confirm-text">' + V.kindTag(s) + ' ' + esc(s.text) + '</p>' +
+      (up.length ? '<p class="label">준비 중인 설교</p><ul class="list panel">' + up.map(row).join('') + '</ul>' : '<p class="hint">준비 중인 설교가 없습니다.</p>') +
+      (pastL.length ? '<p class="label">지난 설교</p><ul class="list panel">' + pastL.map(row).join('') + '</ul>' : '') +
+      '<button class="btn block" type="button" data-act="new">' + I('plus') + '새 설교 만들기</button>', null);
+  }
+  var SEED_SPOT = { illustrations: '[data-bind="sm.illustrations"]', questions: '.q-q', crossRefs: '[data-bind="r.note"]' };
+  function seedInto(pid, seedId) {
+    var p = curP(pid); if (!p) return;
+    var snap = snapshot(), tg = SB.useSeed(App.db, p, seedId); if (!tg) return;
+    flush(); closeSheet();
+    lastSermon = p.id; App.ui.step = tg.step;
+    if (location.hash === '#/s/' + p.id) render(true); else go('#/s/' + p.id);
+    setTimeout(function () {
+      var sel = tg.key === 'point' ? '#pt-' + (p.sermon.points[tg.index] || {}).id : SEED_SPOT[tg.key], all = sel ? $$(sel) : [];
+      if (all.length) all[all.length - 1].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 120);
+    toast(tg.label + '에 넣었습니다', '되돌리기', function () { restoreSnap(snap); });
+  }
+
+  /* ---------------------------------------------------------------- 2.3 전한 곳 */
+  function deliverySheet(p) {
+    var t = SB.todayISO(), first = !p.deliveries.length;
+    openSheet(first ? '전한 곳 적기' : '다른 곳에서 또 전했어요',
+      '<div class="row2">' + V.field('날짜', '<input class="input" type="date" name="date" value="' + (first && p.date <= t ? p.date : t) + '">') +
+      V.field('걸린 시간 (분)', '<input class="input" type="number" name="minutes" inputmode="numeric" min="0" max="180" placeholder="예: 24">') + '</div>' +
+      V.field('장소 (교회·기관 이름)', '<input class="input" id="dv-place" name="place" data-id="' + esc(p.id) + '" list="dl-places" autocomplete="off" autofocus placeholder="예: 예시교회 본당 · ○○요양원">') +
+      '<div id="place-warn" aria-live="polite"></div>' +
+      V.field('예배', V.typeSelect(null, null, p.worshipTypes[0], null, 'type')) +
+      V.field('메모 <em>(선택)</em>', '<input class="input" name="note" placeholder="예: 2부 · 어르신이 많음">') + V.placeOptions(),
+      function (f) {
+        var d = SB.addDelivery(p, { date: f.date, place: f.place, worshipType: f.type, minutes: f.minutes, note: f.note });
+        var w = SB.placeWarnings(App.db, p, d.place, d.id);
+        if (p.status !== 'preached' && d.date <= t) p.status = 'preached';
+        touch(p); flush(); refresh();
+        toast(w.length ? '기록했습니다 · ' + SB.placeWarningText(w[0]) : '전한 곳을 기록했습니다');
+      }, { ok: '기록하기' });
+  }
+  function josa(w, a, b) { var c = String(w).charCodeAt(String(w).length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); }
+
   function seriesSheet() {
     var db = App.db, start = SB.nextSundayISO(SB.addDays(SB.todayISO(), 1));
     openSheet('시리즈 계획 세우기', '<p class="confirm-text">한 권을 차례로 설교할 때, 주마다 본문을 나눠 설교 자리를 한꺼번에 만듭니다. 만든 뒤 하나씩 고치면 됩니다.</p>' +
@@ -332,6 +432,7 @@
       case 'load-sample': {
         var snap = snapshot(), smp = SB.Sample.build(), had = db.projects.length;
         smp.projects.forEach(function (x) { if (!SB.byId(db.projects, x.id)) db.projects.push(x); });
+        smp.seeds.forEach(function (x) { if (!SB.byId(db.seeds, x.id)) db.seeds.push(x); });
         if (!s.onboarded) { s.preacher = s.preacher || ''; s.onboarded = true; }
         flush(); go('#/'); render(true);
         toast(had ? '예시 설교를 더했습니다' : '예시 설교를 넣었습니다. 둘러본 뒤 지워도 됩니다', '되돌리기', function () { restoreSnap(snap); });
@@ -351,6 +452,16 @@
           toast('모두 지웠습니다', '되돌리기', function () { restoreSnap(snap); });
         });
         break;
+      case 'seed-add': seedSheet(); break;
+      case 'seed-edit': { var se = SB.byId(db.seeds, v); if (se) seedSheet(se); break; }
+      case 'seed-pick': if (p) seedPickSheet(p); break;
+      case 'seed-to': seedToSheet(v); break;
+      case 'seed-kind': App.ui.seeds.kind = v; refresh(); break;
+      case 'seed-clear': App.ui.seeds = { q: '', kind: '', book: '', tag: '' }; refresh(); break;
+      case 'seed-seen': { var ss = SB.byId(db.seeds, v); if (ss) { ss.seenAt = SB.now().toISOString(); save(); refresh(); toast('2주 뒤에 다시 보여 드립니다'); } break; }
+      case 'dv-add': if (p) deliverySheet(p); break;
+      case 'place-go': App.ui.list = { q: v, type: '', status: '', series: '' }; go('#/sermons'); break;
+      case 'places-all': App.ui.allPlaces = true; refresh(); break;
       case 'list-status': App.ui.list.status = v; refresh(); break;
       case 'list-clear': App.ui.list = { q: '', type: '', status: '', series: '' }; refresh(); break;
       case 'list-series-go': App.ui.list = { q: '', type: '', status: '', series: v }; go('#/sermons'); break;
@@ -387,10 +498,10 @@
       case 'point-add': p.sermon.points.push(SB.point({})); touch(p); save(); refresh(); focusLast('.pt-title'); break;
       case 'item-del': {
         var kind = b.getAttribute('data-kind'), list = listOf(p, kind), item = SB.byId(list, sub), idx = list.indexOf(item);
-        var label = { words: '원어 카드', haggadah: '전승', crossRefs: '교차 구절', points: '대지' }[kind];
+        var label = { words: '원어 카드', haggadah: '전승', crossRefs: '교차 구절', points: '대지', deliveries: '전한 기록' }[kind];
         var empty = !item || Object.keys(item).every(function (k) { return k === 'id' || !item[k]; });
         if (empty) { list.splice(idx, 1); touch(p); save(); refresh(); break; }
-        deleteWithUndo(label + '를 지웠습니다', function () { list.splice(idx, 1); touch(p); });
+        deleteWithUndo(josa(label, '을', '를') + ' 지웠습니다', function () { list.splice(idx, 1); touch(p); });
         refresh();
         break;
       }
@@ -404,7 +515,12 @@
         else apply();
         break;
       }
-      case 'mark-preached': p.status = 'preached'; touch(p); save(); refresh(); toast('수고하셨습니다. 걸린 시간과 돌아보기를 남겨 두세요'); break;
+      case 'mark-preached': {
+        var td = SB.todayISO();
+        if (!p.deliveries.length) SB.addDelivery(p, { date: p.date <= td ? p.date : td });
+        p.status = 'preached'; touch(p); save(); refresh(); toast('수고하셨습니다. 전한 곳·걸린 시간과 돌아보기를 남겨 두세요');
+        break;
+      }
       case 'series-plan': seriesSheet(); break;
       case 'exp-type': App.ui.exp.type = v; history.replaceState(null, '', '#/export/' + encodeURIComponent(App.route.id)); refresh(); break;
       case 'exp-copy': copyText(V.exportText(p, App.ui.exp.type)).then(function (ok) { toast(ok ? '복사했습니다' : '복사하지 못했습니다'); }); break;
@@ -427,6 +543,12 @@
   function onSheetAct(el) {
     var a = el.getAttribute('data-sheet-act'), v = el.getAttribute('data-v');
     if (SB.Pulpit.calAct(a, v)) return;
+    if (a === 'seed-into') { seedInto(el.getAttribute('data-id'), v); return; }
+    if (a === 'seed-del') {
+      closeSheet();
+      deleteWithUndo('씨앗을 지웠습니다', function () { App.db.seeds = App.db.seeds.filter(function (x) { return x.id !== v; }); });
+      refresh();
+    }
   }
 
   /* ---------------------------------------------------------------- input binding */
@@ -439,13 +561,15 @@
       p = curP(id); if (!p) return;
       obj = kind === 'p' ? p : kind === 'ps' ? p.passage : kind === 'sm' ? p.sermon : kind === 'share' ? p.share : kind === 'after' ? p.after :
         kind === 'pt' ? SB.byId(p.sermon.points, sub) : kind === 'q' ? SB.byId(p.passage.questions, sub) :
-        kind === 'w' ? SB.byId(p.words, sub) : kind === 'h' ? SB.byId(p.haggadah, sub) : kind === 'r' ? SB.byId(p.crossRefs, sub) : null;
+        kind === 'w' ? SB.byId(p.words, sub) : kind === 'h' ? SB.byId(p.haggadah, sub) : kind === 'r' ? SB.byId(p.crossRefs, sub) :
+        kind === 'd' ? SB.byId(p.deliveries, sub) : null;
       touch(p);
     }
     if (!obj) return;
     if (key === 'tags') val = SB.splitTags(val);
     if (key === 'targetMinutes' || key === 'minutes') val = Math.max(0, Math.min(180, parseInt(val, 10) || 0));
-    if (kind === 'p' && key === 'date' && !SB.parseISO(val)) return;
+    if ((kind === 'p' || kind === 'd') && key === 'date' && !SB.parseISO(val)) return;
+    if (kind === 'd' && key === 'place') val = String(val);
     obj[key] = val;
     save();
     if (!p) return;
@@ -468,16 +592,20 @@
     var el = e.target;
     if (el.id === 'list-q') { App.ui.list.q = el.value; refresh(); keepFocus('list-q'); return; }
     if (el.id === 'word-q') { App.ui.wordQ = el.value; refresh(); keepFocus('word-q'); return; }
+    if (el.id === 'seed-q') { App.ui.seeds.q = el.value; refresh(); keepFocus('seed-q'); return; }
+    if (el.id === 'seed-pick-q') { var sp = curP(el.getAttribute('data-id')), box = $('#seed-pick-list'); if (sp && box) box.innerHTML = V.seedPickList(sp, el.value); return; }
+    if (el.id === 'dv-place') { var dp = curP(el.getAttribute('data-id')), pw = $('#place-warn'); if (dp && pw) pw.innerHTML = V.warnHtml(SB.placeWarnings(App.db, dp, el.value)); return; }
     if (el.hasAttribute('data-act-change') && el.type === 'range') { var cv = $('#cpm-val'); if (cv) cv.textContent = el.value + '자'; return; }
     if (el.hasAttribute('data-bind') && el.type !== 'checkbox' && el.tagName !== 'SELECT') applyBind(el);
   }
   function onChange(e) {
     var el = e.target;
+    if (el.name === 'tpl' && el.closest('#sheet')) { tplChanged(el); return; }
     if (el.closest('#sheet')) return;
     if (el.hasAttribute('data-bind')) {
       applyBind(el);
       var b = el.getAttribute('data-bind');
-      if (b === 'p.date' || b === 'p.targetMinutes' || b === 'p.series' || b === 'p.scripture' || b === 'r.ref' || b === 'w.verse' || b === 'w.original' || b === 'settings.targetMinutes') refresh();
+      if (b === 'p.date' || b === 'p.targetMinutes' || b === 'p.series' || b === 'p.scripture' || b === 'r.ref' || b === 'w.verse' || b === 'w.original' || b === 'settings.targetMinutes' || b === 'd.place' || b === 'd.date') refresh();
       return;
     }
     var act = el.getAttribute('data-act-change');
@@ -486,6 +614,8 @@
     switch (act) {
       case 'list-type': App.ui.list.type = el.value; refresh(); break;
       case 'list-series': App.ui.list.series = el.value; refresh(); break;
+      case 'seed-book': App.ui.seeds.book = el.value; refresh(); break;
+      case 'seed-tag': App.ui.seeds.tag = el.value; refresh(); break;
       case 'p-type': {
         var v = el.value, has = p.worshipTypes.indexOf(v);
         if (el.checked && has < 0) p.worshipTypes.push(v);

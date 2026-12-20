@@ -1,5 +1,5 @@
 /* =========================================================================
-   목장 수첩 2.1 — core (순수 로직: DOM 없음, Node 테스트 가능)
+   목장 수첩 2.3 — core (순수 로직: DOM 없음, Node 테스트 가능)
    스키마 v2 · v1 마이그레이션 · 통계 · 돌봄 목록 · 템플릿
    ========================================================================= */
 (function (root) {
@@ -32,9 +32,24 @@
     birthday: '{이름}님, 생일 축하드립니다! 올 한 해도 주님의 은혜가 가득하시길 {목장} 식구들이 함께 기도합니다.',
     welcome: '{이름}님, 지난 모임에 와 주셔서 정말 반가웠어요. 다음 {요일}요일 {시간}에도 함께해요. 궁금한 것은 언제든 연락 주세요.',
     reminder: '[{목장}] 이번 주 {요일}요일 {시간}, {장소}에서 모입니다. 함께 나눌 말씀은 {본문}입니다. 기다릴게요!',
-    settle: '{이름}님, {목장} {목자}입니다. 목장에 함께하신 지 시간이 꽤 흘렀네요. 요즘 지내시기는 어떠세요? 불편한 점이나 기도제목이 있으면 편하게 나눠 주세요.'
+    settle: '{이름}님, {목장} {목자}입니다. 목장에 함께하신 지 시간이 꽤 흘렀네요. 요즘 지내시기는 어떠세요? 불편한 점이나 기도제목이 있으면 편하게 나눠 주세요.',
+    anniversary: '{이름}님, {기념일} 축하드립니다! 주님이 함께하신 시간을 감사하며 {목장} 식구들이 함께 기도합니다.',
+    memorial: '{이름}님, {목장} {목자}입니다. 곧 {기념일} 날이라 마음이 쓰여 안부 여쭙니다. 그리운 마음 위에 주님의 위로가 함께하시길 기도할게요. 이야기 나누고 싶으실 때 언제든 연락 주세요.'
   };
-  var TEMPLATE_LABELS = { absent: '결석 안부', birthday: '생일 축하', welcome: '새가족 환영', reminder: '모임 안내', settle: '정착 안부' };
+  var TEMPLATE_LABELS = { absent: '결석 안부', birthday: '생일 축하', welcome: '새가족 환영', reminder: '모임 안내', settle: '정착 안부', anniversary: '기념일 축하', memorial: '추모일 위로' };
+  /* 2.3 특별한 날: 생일·결혼기념일·세례일은 목원 필드, 추모일·기타는 members[].days */
+  var DAY_KINDS = [{ k: 'memorial', label: '추모일' }, { k: 'other', label: '기타' }];
+  var UPCOMING_DAYS = 14;
+  /* 2.3 VIP(태신자) 단계 */
+  var VIP_STAGES = [
+    { k: 'pray', label: '기도 중' },
+    { k: 'meet', label: '만나는 중' },
+    { k: 'invite', label: '목장 초대' },
+    { k: 'worship', label: '예배 참석' },
+    { k: 'joined', label: '등록' }
+  ];
+  var VIP_LOG_KINDS = [{ k: 'serve', label: '섬긴 일' }, { k: 'pray', label: '기도' }, { k: 'share', label: '모임 나눔' }];
+  var VIP_STALE_DAYS = 21;
   var SETTLE_CHECKS = [30, 90];
   var AV_COLORS = ['#B9473A', '#B07A12', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A', '#5C6B2E', '#A0465E'];
 
@@ -87,16 +102,23 @@
     return { m: mm, d: dd };
   }
   function mdText(b) { var md = monthDay(b); return md ? md.m + '월 ' + md.d + '일' : (b || ''); }
+  function isLeap(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+  /* 그 해의 기념일 날짜. 2월 29일은 윤년이 아니면 2월 28일로 봄 */
+  function mdInYear(md, y) {
+    if (md.m === 2 && md.d === 29 && !isLeap(y)) return new Date(y, 1, 28);
+    return new Date(y, md.m - 1, md.d);
+  }
   /* 다음 기념일까지 남은 날 (오늘이면 0) */
   function daysUntilMD(b) {
     var md = monthDay(b);
     if (!md) return null;
     var t = parseISO(todayISO());
     var y = t.getFullYear();
-    var next = new Date(y, md.m - 1, md.d);
-    if (next < t) next = new Date(y + 1, md.m - 1, md.d);
+    var next = mdInYear(md, y);
+    if (next < t) next = mdInYear(md, y + 1);
     return Math.round((next - t) / 86400000);
   }
+  function mdNorm(b) { var md = monthDay(b); return md ? pad(md.m) + '-' + pad(md.d) : ''; }
   function lastWeekdayISO(wd) { /* 오늘 포함 가장 최근 해당 요일 */
     var d = parseISO(todayISO());
     d.setDate(d.getDate() - ((d.getDay() - wd + 7) % 7));
@@ -130,7 +152,7 @@
         lastBackupAt: '', onboarded: false,
         templates: Object.assign({}, DEFAULT_TEMPLATES)
       },
-      groups: [], members: [], meetings: [], prayers: [], visits: []
+      groups: [], members: [], meetings: [], prayers: [], visits: [], vips: []
     };
   }
 
@@ -171,6 +193,10 @@
         joined: str(m.joined), family: str(m.family), note: str(m.note), privateNote: str(m.privateNote),
         cadence: [0, 7, 14, 28, -1].indexOf(Number(m.cadence)) >= 0 ? Number(m.cadence) : 0,
         photo: /^data:image\/(jpeg|png|webp);base64,/.test(str(m.photo)) && str(m.photo).length < 400000 ? str(m.photo) : '',
+        noteSensitive: !!m.noteSensitive,
+        days: (Array.isArray(m.days) ? m.days : []).filter(function (x) { return x && mdNorm(x.md); }).map(function (x) {
+          return { id: x.id || uid('d'), kind: pick(x.kind, ['memorial', 'other'], 'other'), label: str(x.label), md: mdNorm(x.md) };
+        }),
         steps: NEWCOMER_STEPS.reduce(function (o, x) { o[x.k] = str(st[x.k]); return o; }, {})
       };
     });
@@ -192,6 +218,7 @@
       return {
         id: id, groupId: gid, date: date,
         title: str(mt.title), passage: str(mt.passage), summary: str(mt.summary), notes: str(mt.notes), questions: str(mt.questions),
+        notesSensitive: !!mt.notesSensitive,
         attend: att,
         visitors: (Array.isArray(mt.visitors) ? mt.visitors : []).map(function (v, i) {
           if (typeof v === 'string') return { id: 'vs' + i, name: v, note: '', memberId: '' };
@@ -213,6 +240,7 @@
         date: str(p.date) || todayISO(), text: str(p.text),
         answered: !!p.answered, answeredAt: str(p.answeredAt) || (p.answered ? str(p.date) : ''), answerNote: str(p.answerNote),
         prayedCount: Math.max(0, Number(p.prayedCount) || 0), lastPrayedAt: str(p.lastPrayedAt),
+        sensitive: !!p.sensitive,
         createdAt: p.createdAt || now().toISOString()
       };
     }).filter(function (p) { if (seen[p.id]) return false; seen[p.id] = 1; return true; });
@@ -222,7 +250,22 @@
         id: v.id || uid('v'), groupId: fixG(v.groupId), memberId: str(v.memberId),
         date: str(v.date) || todayISO(), type: pick(v.type, VISIT_TYPES, '심방'),
         summary: str(v.summary), followUp: str(v.followUp), dueDate: str(v.dueDate),
-        done: !!v.done, planned: !!v.planned, createdAt: v.createdAt || now().toISOString()
+        done: !!v.done, planned: !!v.planned, sensitive: !!v.sensitive, createdAt: v.createdAt || now().toISOString()
+      };
+    });
+
+    var mids = d.members.map(function (m) { return m.id; });
+    var stageKeys = VIP_STAGES.map(function (x) { return x.k; });
+    d.vips = (Array.isArray(raw.vips) ? raw.vips : []).filter(function (v) { return v && str(v.name).trim(); }).map(function (v) {
+      return {
+        id: v.id || uid('vip'), groupId: fixG(v.groupId), name: str(v.name).trim(), phone: str(v.phone), relation: str(v.relation),
+        memberId: mids.indexOf(str(v.memberId)) >= 0 ? str(v.memberId) : '',
+        stage: pick(v.stage, stageKeys, 'pray'), note: str(v.note),
+        joinedMemberId: mids.indexOf(str(v.joinedMemberId)) >= 0 ? str(v.joinedMemberId) : '',
+        log: (Array.isArray(v.log) ? v.log : []).filter(Boolean).map(function (l) {
+          return { id: l.id || uid('vl'), date: str(l.date) || todayISO(), kind: pick(l.kind, VIP_LOG_KINDS.map(function (x) { return x.k; }), 'serve'), text: str(l.text), meetingId: str(l.meetingId) };
+        }),
+        createdAt: v.createdAt || now().toISOString()
       };
     });
     return d;
@@ -327,7 +370,13 @@
     var bd = daysUntilMD(m.birthday);
     if (bd != null && bd <= 7) out.push({ kind: 'birthday', level: 'season', tag: bd === 0 ? '오늘 생일' : '생일 D-' + bd, text: mdText(m.birthday) + ' 생일', tpl: 'birthday' });
     var wd = daysUntilMD(m.wedding);
-    if (wd != null && wd <= 7) out.push({ kind: 'wedding', level: 'season', tag: wd === 0 ? '오늘 결혼기념일' : '결혼기념일 D-' + wd, text: mdText(m.wedding) + ' 결혼기념일' });
+    if (wd != null && wd <= 7) out.push({ kind: 'wedding', level: 'season', tag: wd === 0 ? '오늘 결혼기념일' : '결혼기념일 D-' + wd, text: mdText(m.wedding) + ' 결혼기념일', tpl: 'anniversary', dayKey: 'wedding' });
+    specialDaysOf(m).forEach(function (x) {
+      if (x.key === 'birthday' || x.key === 'wedding') return;
+      var n = daysUntilMD(x.md);
+      if (n == null || n > 7) return;
+      out.push({ kind: 'day', level: 'season', tag: n === 0 ? '오늘 ' + x.short : x.short + ' D-' + n, text: mdText(x.md) + ' ' + x.label, tpl: x.tpl, dayKey: x.key, tone: x.tone });
+    });
     var sc = settleCheck(db, m);
     if (sc) out.push({ kind: 'settle', level: 'new', tag: sc.label, text: sc.label + ' 안부를 여쭐 때', tpl: 'settle' });
     if (m.role === '새가족' || m.role === '예비목원') {
@@ -369,7 +418,10 @@
       case 'followup': return { kind: r.kind, icon: 'flag', text: (r.tag === '기한 지남' ? '기한이 지난 후속 조치: ' : '후속 조치: ') + r.text, btn: { act: 'edit-visit', id: r.visitId, label: '열기', icon: 'right' } };
       case 'cadence': return { kind: r.kind, icon: 'clock', text: r.text + '입니다. 짧게 안부를 여쭤 보세요.', btn: msg('absent', '안부 문자') };
       case 'birthday': return { kind: r.kind, icon: 'gift', text: (r.tag === '오늘 생일' ? '오늘이 생일입니다.' : r.text + '이 다가옵니다 (' + r.tag.replace('생일 ', '') + ').') + ' 축하 문자를 보내 보세요.', btn: msg('birthday', '축하 문자') };
-      case 'wedding': return { kind: r.kind, icon: 'gift', text: r.text + '이 다가옵니다. 가정을 위해 기도해 주세요.', btn: { act: 'log-contact', label: '연락 기록', icon: 'check' } };
+      case 'wedding': return { kind: r.kind, icon: 'gift', text: r.text + '이 다가옵니다. 가정을 위해 기도하고 축하를 전해 보세요.', btn: msg('anniversary', '축하 문자') };
+      case 'day': return r.tone === 'comfort'
+        ? { kind: r.kind, icon: 'heart', text: r.text + '이 다가옵니다 (' + r.tag + '). 마음을 담아 조용히 안부를 여쭤 보세요.', btn: msg('memorial', '위로 문자') }
+        : { kind: r.kind, icon: 'gift', text: r.text + '이 다가옵니다 (' + r.tag + '). 축하를 전해 보세요.', btn: msg('anniversary', '축하 문자') };
       case 'settle': return { kind: r.kind, icon: 'heart', text: '목장에 정착한 지 ' + (r.tag === '정착 한 달' ? '한 달' : '석 달') + '이 지났습니다. 잘 지내시는지 안부를 여쭤 보세요.', btn: msg('settle', '안부 문자') };
       case 'newcomer': return { kind: r.kind, icon: 'userplus', text: '새가족 다음 단계는 "' + r.text.replace('다음 단계: ', '') + '"입니다.', btn: r.tpl ? msg(r.tpl, '환영 문자') : { act: 'toggle-step', v: r.step, label: '마쳤어요', icon: 'check' } };
     }
@@ -444,12 +496,89 @@
     });
   }
 
-  function templateVars(db, g, m, mt) {
-    return {
+  function templateVars(db, g, m, mt, extra) {
+    return Object.assign({
       '이름': m ? m.name : '', '목장': g ? g.name : '', '목자': g && g.leader ? g.leader + ' 목자' : '목자',
       '요일': g ? g.weekday : '', '시간': g ? g.time : '', '장소': g ? g.place : '',
       '본문': mt && mt.passage ? mt.passage : '', '교회': db.settings.church
+    }, extra || {});
+  }
+
+  /* ---------------------------------------------------------- 2.3 특별한 날 */
+  /* 한 목원의 기념일 목록: key·kind·label·short·md·tone(happy|comfort)·tpl */
+  function specialDaysOf(m) {
+    var out = [];
+    if (mdNorm(m.birthday)) out.push({ key: 'birthday', kind: 'birthday', label: '생일', short: '생일', md: mdNorm(m.birthday), tone: 'happy', tpl: 'birthday' });
+    if (mdNorm(m.wedding)) out.push({ key: 'wedding', kind: 'wedding', label: '결혼기념일', short: '결혼기념일', md: mdNorm(m.wedding), tone: 'happy', tpl: 'anniversary' });
+    if (mdNorm(m.baptism)) out.push({ key: 'baptism', kind: 'baptism', label: '세례 기념일', short: '세례일', md: mdNorm(m.baptism), tone: 'happy', tpl: 'anniversary' });
+    (m.days || []).forEach(function (x) {
+      if (!mdNorm(x.md)) return;
+      if (x.kind === 'memorial') out.push({ key: x.id, kind: 'memorial', label: x.label || '추모일', short: '추모일', md: mdNorm(x.md), tone: 'comfort', tpl: 'memorial' });
+      else out.push({ key: x.id, kind: 'other', label: x.label || '기념일', short: x.label || '기념일', md: mdNorm(x.md), tone: 'happy', tpl: 'anniversary' });
+    });
+    return out;
+  }
+  /* 다가오는 특별한 날 (오늘 포함 within일 안). 이적한 분은 빼고 가까운 순 */
+  function upcomingDays(db, gid, within) {
+    var lim = within == null ? UPCOMING_DAYS : within, out = [];
+    groupMembers(db, gid).forEach(function (m) {
+      specialDaysOf(m).forEach(function (x) {
+        var n = daysUntilMD(x.md);
+        if (n != null && n <= lim) out.push(Object.assign({ member: m, days: n }, x));
+      });
+    });
+    return out.sort(function (a, b) { return (a.days - b.days) || a.member.name.localeCompare(b.member.name, 'ko'); });
+  }
+  /* 문자 문구의 {기념일}: key가 있으면 그 날, 없으면 문구 종류에 맞는 가장 가까운 날 */
+  function dayVars(m, tpl, key) {
+    if (!m) return {};
+    var list = specialDaysOf(m);
+    var hit = key ? list.filter(function (x) { return x.key === key; })[0] : null;
+    if (!hit) hit = list.filter(function (x) { return x.tpl === tpl; }).sort(function (a, b) { return daysUntilMD(a.md) - daysUntilMD(b.md); })[0];
+    return { '기념일': hit ? hit.label : (tpl === 'memorial' ? '추모일' : '기념일') };
+  }
+
+  /* ---------------------------------------------------------- 2.3 VIP(태신자) */
+  function vipStageLabel(k) { var s = VIP_STAGES.filter(function (x) { return x.k === k; })[0]; return s ? s.label : ''; }
+  function vipsOf(db, gid, opts) {
+    opts = opts || {};
+    var order = VIP_STAGES.map(function (x) { return x.k; });
+    return (db.vips || []).filter(function (v) { return v.groupId === gid && (opts.all || v.stage !== 'joined'); }).sort(function (a, b) {
+      return (order.indexOf(a.stage) - order.indexOf(b.stage)) || a.name.localeCompare(b.name, 'ko');
+    });
+  }
+  /* 마지막으로 챙긴 날 = 기록 중 가장 최근(없으면 명단에 올린 날) */
+  function vipLastTouch(v) {
+    var best = String(v.createdAt || '').slice(0, 10);
+    (v.log || []).forEach(function (l) { if (l.date && l.date <= todayISO() && l.date > best) best = l.date; });
+    return best;
+  }
+  function vipStale(db, gid, days) {
+    var lim = days == null ? VIP_STALE_DAYS : days;
+    return vipsOf(db, gid).filter(function (v) { var t = vipLastTouch(v); var n = t ? daysAgo(t) : null; return n == null || n > lim; });
+  }
+  function vipCounts(db, gid) {
+    var c = { total: 0 };
+    VIP_STAGES.forEach(function (s) { c[s.k] = 0; });
+    vipsOf(db, gid, { all: true }).forEach(function (v) { c[v.stage]++; if (v.stage !== 'joined') c.total++; });
+    return c;
+  }
+  /* 등록한 VIP → 새가족 목원. 이미 옮겼으면 그 목원을 돌려줌. VIP 메모는 비공개 메모로 */
+  function vipToMember(db, v) {
+    if (!v) return null;
+    var ex = v.joinedMemberId ? byId(db.members, v.joinedMemberId) : null;
+    if (ex) return ex;
+    var link = v.memberId ? byId(db.members, v.memberId) : null;
+    var today = todayISO();
+    var m = {
+      id: uid('m'), groupId: v.groupId, name: v.name, role: '새가족', status: '활동', phone: v.phone, birthday: '', wedding: '', baptism: '',
+      joined: today, family: '', note: 'VIP(태신자)에서 등록' + (link ? ' · ' + link.name + '님과 연결' : ''), privateNote: v.note, cadence: 0, photo: '',
+      noteSensitive: false, days: [],
+      steps: NEWCOMER_STEPS.reduce(function (o, s) { o[s.k] = s.k === 'visit' ? today : ''; return o; }, {})
     };
+    db.members.push(m);
+    v.joinedMemberId = m.id; v.stage = 'joined';
+    return m;
   }
 
   /* 4호 새가족 돌봄에서 보낸 "목장으로 보내기" 파일 → 목원으로 추가 (같은 이름·번호는 건너뜀) */
@@ -467,7 +596,7 @@
       var st = x.steps || {};
       var m = {
         id: uid('m'), groupId: gid, name: name, role: '새가족', status: '활동', phone: str(x.phone), birthday: '', wedding: '', baptism: '',
-        joined: str(x.joined) || todayISO(), family: str(x.family), note: str(x.note) + (pkg.from ? (x.note ? ' / ' : '') + '보낸 분: ' + str(pkg.from) : ''), privateNote: '', cadence: 0,
+        joined: str(x.joined) || todayISO(), family: str(x.family), note: str(x.note) + (pkg.from ? (x.note ? ' / ' : '') + '보낸 분: ' + str(pkg.from) : ''), privateNote: '', cadence: 0, noteSensitive: false, days: [],
         steps: NEWCOMER_STEPS.reduce(function (o, s) { o[s.k] = /^\d{4}-\d{2}-\d{2}$/.test(str(st[s.k])) ? str(st[s.k]) : ''; return o; }, {})
       };
       db.members.push(m);
@@ -490,7 +619,11 @@
     missingMeeting: missingMeeting, activePrayers: activePrayers, templateVars: templateVars,
     SETTLE_CHECKS: SETTLE_CHECKS, settleCheck: settleCheck, nextStep: nextStep, sinceText: sinceText,
     nextMeetingDate: nextMeetingDate, openTasks: openTasks, bulkTargets: bulkTargets,
-    NEWCOMER_FORMAT: NEWCOMER_FORMAT, isNewcomerPack: isNewcomerPack, importNewcomers: importNewcomers
+    NEWCOMER_FORMAT: NEWCOMER_FORMAT, isNewcomerPack: isNewcomerPack, importNewcomers: importNewcomers,
+    DAY_KINDS: DAY_KINDS, UPCOMING_DAYS: UPCOMING_DAYS, isLeap: isLeap, mdNorm: mdNorm,
+    specialDaysOf: specialDaysOf, upcomingDays: upcomingDays, dayVars: dayVars,
+    VIP_STAGES: VIP_STAGES, VIP_LOG_KINDS: VIP_LOG_KINDS, VIP_STALE_DAYS: VIP_STALE_DAYS, vipStageLabel: vipStageLabel,
+    vipsOf: vipsOf, vipLastTouch: vipLastTouch, vipStale: vipStale, vipCounts: vipCounts, vipToMember: vipToMember
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = MJ;
 })(typeof window !== 'undefined' ? window : globalThis);

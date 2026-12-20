@@ -1,7 +1,9 @@
 /* =========================================================================
-   목장 수첩 2.0 — reports (순수 로직)
+   목장 수첩 2.3 — reports (순수 로직)
    주간·월간·목원 카드·AI 브리프·카톡 요약·교육국 통합 · CSV · ICS · mdToHtml
    비공개 메모(privateNote)는 어떤 출력에도 넣지 않습니다.
+   2.3: 모든 출력은 shareable(db)를 거칩니다 — "민감" 표시한 기도·돌봄 기록·메모,
+        VIP(태신자)의 메모·관계·연락처·기록 내용은 빠지고, VIP는 이름·단계·숫자만 나갑니다.
    ========================================================================= */
 (function (root) {
   'use strict';
@@ -24,6 +26,36 @@
   function stamp() { var d = MJ.now(); return MJ.todayISO() + ' ' + MJ.hhmm(d); }
   function nameOf(db, id) { var m = id ? MJ.byId(db.members, id) : null; return m ? m.name : ''; }
   function footer(h) { h.push(''); h.push('---'); h.push('_목장 수첩에서 생성 · ' + stamp() + '_'); }
+
+  /* ---------------------------------------------------------- 2.3 공유용 사본 */
+  function shareable(db) {
+    if (db && db.__shareable) return db;
+    var o = JSON.parse(JSON.stringify(db));
+    o.members = (o.members || []).map(function (m) { m.privateNote = ''; m.photo = ''; if (m.noteSensitive) m.note = ''; return m; });
+    o.meetings = (o.meetings || []).map(function (mt) { if (mt.notesSensitive) mt.notes = ''; return mt; });
+    o.prayers = (o.prayers || []).filter(function (p) { return !p.sensitive; });
+    o.visits = (o.visits || []).filter(function (v) { return !v.sensitive; });
+    o.vips = (o.vips || []).map(function (v) {
+      return { id: v.id, groupId: v.groupId, name: v.name, stage: v.stage, memberId: '', phone: '', relation: '', note: '', joinedMemberId: v.joinedMemberId, createdAt: v.createdAt,
+        log: (v.log || []).map(function (l) { return { id: l.id, date: l.date, kind: l.kind, meetingId: l.meetingId, text: '' }; }) };
+    });
+    Object.defineProperty(o, '__shareable', { value: true, enumerable: false });
+    return o;
+  }
+  /* 공유에서 빠지는 민감 항목 수 (목장 하나) */
+  function hiddenCount(db, gid) {
+    var n = 0;
+    db.prayers.forEach(function (p) { if (p.groupId === gid && p.sensitive && p.text) n++; });
+    db.visits.forEach(function (v) { if (v.groupId === gid && v.sensitive) n++; });
+    db.meetings.forEach(function (mt) { if (mt.groupId === gid && mt.notesSensitive && mt.notes) n++; });
+    db.members.forEach(function (m) { if (m.groupId === gid && m.noteSensitive && m.note) n++; });
+    return n;
+  }
+  function vipLine(db, g) {
+    var c = MJ.vipCounts(db, g.id);
+    if (!c.total && !c.joined) return '';
+    return MJ.VIP_STAGES.filter(function (s) { return c[s.k]; }).map(function (s) { return s.label + ' ' + c[s.k]; }).join(' · ');
+  }
 
   function weekVisits(db, g, date) {
     return MJ.visitsDesc(db, g.id).filter(function (v) { return !v.planned && v.date >= MJ.addDays(date, -6) && v.date <= date; });
@@ -53,6 +85,8 @@
         h.push('· ' + (nm ? nm + ': ' : '') + p.text + (p.answered ? ' (응답됨' + (p.answerNote ? ' — ' + p.answerNote : '') + ')' : ''));
       });
     }
+    var vc = MJ.vipCounts(db, g.id).total;
+    if (vc) { h.push(''); h.push('💌 VIP(태신자) ' + vc + '분을 위해 함께 기도해요'); }
     var next = mt.nextWeek.filter(function (t) { return t.text && !t.done; });
     if (next.length) { h.push(''); h.push('다음 주: ' + next.map(function (t) { return t.text; }).join(' / ')); }
     return { text: h.join('\n'), filename: safeName('목장카톡-' + g.name + '-' + mt.date) + '.txt', title: g.name + ' 카톡 요약' };
@@ -110,6 +144,14 @@
       h.push(''); h.push('## 이번 주 돌봄 (' + vs.length + '건)'); h.push('');
       vs.forEach(function (v) { var nm = nameOf(db, v.memberId); h.push('- ' + MJ.fmtShort(v.date) + ' · **' + v.type + '**' + (nm ? ' · [[' + nm + ']]' : '') + (v.summary ? ' — ' + v.summary : '')); });
     }
+    var vl = MJ.vipsOf(db, g.id);
+    if (vl.length) {
+      h.push(''); h.push('## VIP (태신자) ' + vl.length + '명'); h.push('');
+      vl.forEach(function (v) {
+        var shared = v.log.some(function (l) { return l.meetingId === mt.id; });
+        h.push('- ' + v.name + ' · ' + MJ.vipStageLabel(v.stage) + (shared ? ' · 이번 모임에서 나눔' : ''));
+      });
+    }
     h.push(''); h.push('## 다음 주를 위해'); h.push('');
     var nx = mt.nextWeek.filter(function (t) { return t.text; });
     if (nx.length) nx.forEach(function (t) { h.push('- [' + (t.done ? 'x' : ' ') + '] ' + t.text); }); else h.push('- [ ] ');
@@ -150,6 +192,12 @@
     h.push('- 출석 ' + tot.P + ' · 지각 ' + tot.L + ' · 결석 ' + tot.A + ' · 병결 ' + tot.S + ' · 여행 ' + tot.T);
     h.push('- 기도제목 **' + ps.length + '건** · 이 달에 응답 **' + answered.length + '건**');
     h.push('- 심방·돌봄 **' + vs.length + '건**');
+    var vline = vipLine(db, g);
+    if (vline) {
+      var vlog = 0, vjoin = 0;
+      MJ.vipsOf(db, g.id, { all: true }).forEach(function (v) { v.log.forEach(function (l) { if (MJ.monthKey(l.date) === ym) vlog++; }); });
+      h.push('- VIP(태신자) ' + vline + ' · 이 달 섬김·나눔 **' + vlog + '건**');
+    }
     h.push('');
     h.push('## 출석 격자'); h.push('');
     if (!list.length) h.push('_이 달에는 모임 기록이 없습니다._');
@@ -176,6 +224,11 @@
     if (vs.length) {
       h.push(''); h.push('## 심방 · 돌봄'); h.push('');
       vs.forEach(function (v) { var nm = nameOf(db, v.memberId); h.push('- ' + MJ.fmtShort(v.date) + ' · **' + v.type + '**' + (nm ? ' · [[' + nm + ']]' : '') + (v.summary ? ' — ' + v.summary : '') + (v.followUp ? (v.done ? ' (후속 완료)' : ' (후속: ' + v.followUp + ')') : '')); });
+    }
+    var vall = MJ.vipsOf(db, g.id);
+    if (vall.length) {
+      h.push(''); h.push('## VIP (태신자)'); h.push('');
+      vall.forEach(function (v) { h.push('- ' + v.name + ' · ' + MJ.vipStageLabel(v.stage)); });
     }
     h.push(''); h.push('## 다음 달을 위해'); h.push('');
     var care = MJ.careQueue(db, g.id).filter(function (c) { return c.top.level === 'urgent' || c.top.level === 'due'; });
@@ -244,9 +297,9 @@
     h.push('tags:'); h.push('  - 목장/통합');
     h.push('---'); h.push('');
     h.push('# ' + (db.settings.district || '목장') + ' 통합 보고 · ' + MJ.monthLabel(ym)); h.push('');
-    h.push('| 목장 | 목자 | 인원 | 모임 | 평균 출석률 | 기도 | 응답 | 돌봄 | 살필 사람 |');
-    h.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
-    var sum = { mem: 0, mt: 0, p: 0, a: 0, v: 0 };
+    h.push('| 목장 | 목자 | 인원 | 모임 | 평균 출석률 | 기도 | 응답 | 돌봄 | VIP | 살필 사람 |');
+    h.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+    var sum = { mem: 0, mt: 0, p: 0, a: 0, v: 0, vip: 0 };
     db.groups.forEach(function (g) {
       var list = MJ.monthMeetings(db, g.id, ym);
       var mem = MJ.groupMembers(db, g.id).length;
@@ -254,10 +307,11 @@
       var an = MJ.prayersDesc(db, g.id).filter(function (p) { return p.answered && MJ.monthKey(p.answeredAt || p.date) === ym; }).length;
       var vs = MJ.visitsDesc(db, g.id).filter(function (v) { return !v.planned && MJ.monthKey(v.date) === ym; }).length;
       var care = MJ.careQueue(db, g.id).filter(function (c) { return c.top.level === 'urgent'; }).length;
-      sum.mem += mem; sum.mt += list.length; sum.p += ps; sum.a += an; sum.v += vs;
-      h.push('| ' + cell(g.name) + ' | ' + cell(g.leader || '—') + ' | ' + mem + ' | ' + list.length + ' | ' + pct(MJ.avgRate(list)) + ' | ' + ps + ' | ' + an + ' | ' + vs + ' | ' + care + ' |');
+      var vip = MJ.vipCounts(db, g.id).total;
+      sum.mem += mem; sum.mt += list.length; sum.p += ps; sum.a += an; sum.v += vs; sum.vip += vip;
+      h.push('| ' + cell(g.name) + ' | ' + cell(g.leader || '—') + ' | ' + mem + ' | ' + list.length + ' | ' + pct(MJ.avgRate(list)) + ' | ' + ps + ' | ' + an + ' | ' + vs + ' | ' + vip + ' | ' + care + ' |');
     });
-    h.push('| **합계** | | ' + sum.mem + ' | ' + sum.mt + ' | | ' + sum.p + ' | ' + sum.a + ' | ' + sum.v + ' | |');
+    h.push('| **합계** | | ' + sum.mem + ' | ' + sum.mt + ' | | ' + sum.p + ' | ' + sum.a + ' | ' + sum.v + ' | ' + sum.vip + ' | |');
     db.groups.forEach(function (g) {
       var list = MJ.monthMeetings(db, g.id, ym);
       h.push(''); h.push('## ' + g.name); h.push('');
@@ -308,6 +362,8 @@
       var st = MJ.memberStats(db, m.id, g.id), lc = MJ.lastContact(db, m);
       h.push('| ' + cell(m.name) + ' | ' + m.role + ' | ' + m.status + ' | ' + pct(st.rate) + ' | ' + st.streak + '주 | ' + (lc.days != null ? lc.days + '일 전' : '—') + ' | ' + cell(m.note) + ' |');
     });
+    var avl = vipLine(db, g);
+    if (avl) { h.push(''); h.push('## VIP (태신자, 이름은 넣지 않음)'); h.push(''); h.push('- ' + avl); }
     var care = MJ.careQueue(db, g.id);
     if (care.length) { h.push(''); h.push('## 지금 살펴야 할 사람'); h.push(''); care.forEach(function (c) { h.push('- ' + c.member.name + ': ' + c.reasons.map(function (r) { return r.text; }).join(', ')); }); }
     if (vs.length) {
@@ -324,6 +380,8 @@
 
   function build(db, g, opt) {
     opt = opt || {};
+    db = shareable(db);
+    if (g) g = MJ.byId(db.groups, g.id) || g;
     if (!g && opt.type !== 'district') return { empty: '목장을 먼저 만들어 주세요.' };
     var mt = opt.meetingId ? MJ.byId(db.meetings, opt.meetingId) : (g ? MJ.meetingsDesc(db, g.id)[0] : null);
     if (mt && g && mt.groupId !== g.id) mt = MJ.meetingsDesc(db, g.id)[0];
@@ -344,6 +402,7 @@
   var CSV_COLS = [['이름', 'name'], ['구분', 'role'], ['상태', 'status'], ['연락처', 'phone'], ['생일', 'birthday'], ['결혼기념일', 'wedding'], ['등록일', 'joined'], ['가족', 'family'], ['메모', 'note']];
   function csvCell(v) { var s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function membersCSV(db, gid) {
+    db = shareable(db);
     var rows = [['목장'].concat(CSV_COLS.map(function (c) { return c[0]; })).join(',')];
     db.members.filter(function (m) { return !gid || m.groupId === gid; }).forEach(function (m) {
       var g = MJ.byId(db.groups, m.groupId);
@@ -391,6 +450,7 @@
   /* ---------------------------------------------------------- ICS 캘린더 */
   function icsEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
   function ics(db, gid) {
+    db = shareable(db);
     var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mokjang-notebook//KO', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:목장 수첩'];
     var stampv = MJ.todayISO().replace(/-/g, '') + 'T000000Z';
     var BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -406,14 +466,18 @@
           'BEGIN:VALARM', 'TRIGGER:-PT3H', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(g.name + ' 모임 준비'), 'END:VALARM', 'END:VEVENT');
       }
       MJ.groupMembers(db, g.id).forEach(function (m) {
-        [['birthday', '생일'], ['wedding', '결혼기념일']].forEach(function (k) {
-          var md = MJ.monthDay(m[k[0]]);
+        /* 생일·결혼기념일·세례일·추모일·기타 (양력, 해마다) */
+        MJ.specialDaysOf(m).forEach(function (x) {
+          var md = MJ.monthDay(x.md);
           if (!md) return;
-          var y = MJ.now().getFullYear();
+          /* 2월 29일은 윤년(2024)부터 시작해야 캘린더가 해마다 잡음 */
+          var y = md.m === 2 && md.d === 29 ? 2024 : MJ.now().getFullYear();
           var ds = y + MJ.pad(md.m) + MJ.pad(md.d);
-          L.push('BEGIN:VEVENT', 'UID:' + m.id + '-' + k[0] + '@mokjang', 'DTSTAMP:' + stampv, 'DTSTART;VALUE=DATE:' + ds,
-            'RRULE:FREQ=YEARLY', 'SUMMARY:' + icsEsc(m.name + ' ' + k[1] + ' (' + g.name + ')'),
-            'BEGIN:VALARM', 'TRIGGER:-PT15H', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(m.name + ' ' + k[1]), 'END:VALARM', 'END:VEVENT');
+          var uidKey = x.key === 'birthday' || x.key === 'wedding' || x.key === 'baptism' ? x.key : 'day-' + x.key;
+          var what = x.kind === 'memorial' ? m.name + '님 가정 · ' + x.label : m.name + ' ' + x.label;
+          L.push('BEGIN:VEVENT', 'UID:' + m.id + '-' + uidKey + '@mokjang', 'DTSTAMP:' + stampv, 'DTSTART;VALUE=DATE:' + ds,
+            'RRULE:FREQ=YEARLY', 'SUMMARY:' + icsEsc(what + ' (' + g.name + ')'),
+            'BEGIN:VALARM', 'TRIGGER:-PT15H', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(what), 'END:VALARM', 'END:VEVENT');
         });
       });
     });
@@ -466,8 +530,15 @@
   }
 
   MJ.Reports = {
-    TYPES: REPORT_TYPES, build: build, kakao: kakao, weekly: weekly, monthly: monthly, member: member, district: district, ai: ai,
+    TYPES: REPORT_TYPES, build: build,
+    kakao: function (db, g, mt) { db = shareable(db); return kakao(db, g, mt && MJ.byId(db.meetings, mt.id)); },
+    weekly: function (db, g, mt) { db = shareable(db); return weekly(db, g, mt && MJ.byId(db.meetings, mt.id)); },
+    monthly: function (db, g, ym) { return monthly(shareable(db), g, ym); },
+    member: function (db, g, m) { db = shareable(db); return member(db, g, m && MJ.byId(db.members, m.id)); },
+    district: function (db, ym) { return district(shareable(db), ym); },
+    ai: function (db, g) { return ai(shareable(db), g); },
     membersCSV: membersCSV, parseCSV: parseCSV, membersFromCSV: membersFromCSV, ics: ics, mdToHtml: mdToHtml,
+    shareable: shareable, hiddenCount: hiddenCount,
     yamlStr: yamlStr, tagOf: tagOf, cell: cell, safeName: safeName
   };
 })(typeof window !== 'undefined' ? window : globalThis);

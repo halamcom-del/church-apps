@@ -1,5 +1,5 @@
 /* =========================================================================
-   찬양 콘티 2.1 — views (화면 HTML 문자열)
+   찬양 콘티 2.3 — views (화면 HTML 문자열)
    모든 사용자 입력은 esc()를 거칩니다.
    data-act = 클릭 동작, data-act-change = 값 바뀜 동작, data-bind = 입력 즉시 저장
    ========================================================================= */
@@ -215,7 +215,7 @@
       '<div class="row2">' + field('송폼', input('item.form', set.id, it.form, song.form || 'I - V1 - C - V2 - C - O', 'text', ' autocomplete="off"', it.id)) +
       field('이 곡 인도 <em>(다르면)</em>', input('item.leader', set.id, it.leader, set.leader || '인도자', 'text', ' list="people-list" autocomplete="off"', it.id)) + '</div>' +
       field('멘트·연주 메모', input('item.note', set.id, it.note, '예: 2절은 건반만, 후렴 반복은 인도자 신호', 'text', ' autocomplete="off"', it.id)) +
-      (inf.chartHas ? '<div class="si-sheet">' + R.sheetHtml(inf.chart, { semis: inf.semis, flat: inf.flat, sections: M.resolveForm(inf.chart, inf.formList).sections }) + '</div>' : '<p class="hint">이 곡에는 아직 코드·가사가 없습니다. <a class="link" href="#/song/' + esc(song.id) + '">곡 편집</a></p>') +
+      (inf.chartHas ? '<div class="si-sheet">' + R.sheetHtml(inf.chart, { semis: inf.semis, flat: inf.flat, numKey: inf.dispKey, mode: db.settings.view.chordMode, sections: M.resolveForm(inf.chart, inf.formList).sections }) + '</div>' : '<p class="hint">이 곡에는 아직 코드·가사가 없습니다. <a class="link" href="#/song/' + esc(song.id) + '">곡 편집</a></p>') +
       '<div class="si-actions"><button class="btn sm" data-act="play-set" data-id="' + esc(set.id) + '" data-sub="' + esc(it.id) + '" type="button">' + I('play', 'sm') + '이 곡부터 연주</button>' +
       (song.id ? '<a class="btn sm" href="#/song/' + esc(song.id) + '">' + I('edit', 'sm') + '곡 편집</a>' : '') +
       '<button class="btn sm danger" data-act="del-item" data-id="' + esc(set.id) + '" data-sub="' + esc(it.id) + '" type="button">' + I('trash', 'sm') + '빼기</button></div>' +
@@ -245,9 +245,9 @@
 
     h.push(sectionHead('곡 <span class="count">' + set.items.length + '곡 · ' + PC.fmtDur(f.seconds) + '</span>', '<button class="btn sm primary" data-act="add-song" data-id="' + esc(set.id) + '" type="button">' + I('plus', 'sm') + '곡 넣기</button>'));
     if (set.items.length) {
-      h.push(flowPanel(f));
+      h.push(flowPanel(f, set));
       general.forEach(function (w) { h.push('<p class="flow-note ' + w.level + '">' + I('alert', 'xs') + esc(w.text) + '</p>'); });
-      h.push('<ol class="song-list">' + set.items.map(function (it, i) { return itemCard(db, set, it, i, f.infos[i], !!open[it.id], warnFor); }).join('') + '</ol>');
+      h.push('<ol class="song-list">' + set.items.map(function (it, i) { return (i ? transRow(set, it, f.moves[i]) : '') + itemCard(db, set, it, i, f.infos[i], !!open[it.id], warnFor); }).join('') + '</ol>');
     } else {
       h.push(empty('music', '아직 곡이 없습니다', '곡 넣기를 누르면 이번 절기와 주제에 맞는 곡을 먼저 보여 드립니다.', '<button class="btn primary" data-act="add-song" data-id="' + esc(set.id) + '" type="button">' + I('plus') + '곡 넣기</button>'));
     }
@@ -267,19 +267,46 @@
     h.push(datalists(db));
     return page(band('bar', esc(set.name), '#/sets', '<span class="season-chip">' + esc(dday(set.date)) + '</span>'), h.join(''));
   }
-  function flowPanel(f) {
+  /* 2.3 콘티 흐름 점검: 곡마다 키·빠르기 막대, 곡 사이 키 이동(+2)·빠르기 급변·전환 메모 */
+  var MOVE_TIP = { same: '같은 키', ok: '자연스러운 이동', down: '키가 내려감', jump: '키가 크게 올라감', far: '멀리 떨어진 키' };
+  function moveLabel(mv) { return mv.semis === 0 ? '=' : (mv.semis > 0 ? '+' : '') + mv.semis; }
+  function flowPanel(f, set) {
     var maxB = Math.max.apply(null, f.infos.map(function (i) { return i.bpm || 0; }).concat([60]));
-    return '<section class="panel flow">' +
-      '<div class="flow-keys">' + f.infos.map(function (inf, i) {
-        var d = i ? M.keyDiff(f.infos[i - 1].target, inf.target) : null;
-        return (i ? '<span class="step ' + (d < 0 ? 'down' : d >= 5 ? 'jump' : '') + '">' + (d === 0 ? '=' : (d > 0 ? '+' : '') + d) + '</span>' : '') + keyChip(inf.target);
-      }).join('') + '</div>' +
-      '<div class="flow-bpm" aria-label="곡별 빠르기">' + f.infos.map(function (inf, i) {
-        var h = inf.bpm ? Math.round(8 + 38 * inf.bpm / maxB) : 4;
-        return '<span class="fb"><i style="height:' + h + 'px"></i><small>' + (inf.bpm || '—') + '</small><em>' + (i + 1) + '</em></span>';
-      }).join('') + '</div>' +
-      (f.warnings.filter(function (w) { return w.level === 'urgent'; }).length ? '' : '') +
+    var cols = f.infos.map(function (inf, i) {
+      var mv = f.moves[i], h = inf.bpm ? Math.round(10 + 44 * inf.bpm / maxB) : 6, step = '';
+      if (mv) {
+        var warnKey = mv.level === 'down' || mv.level === 'jump' || mv.level === 'far';
+        step = '<button type="button" class="fstep ' + mv.level + (mv.tempoJump ? ' tempo' : '') + (mv.note ? ' noted' : '') + '" data-act="goto-trans" data-sub="' + esc(mv.itemId) + '"' +
+          ' title="' + esc(MOVE_TIP[mv.level] + (mv.tempoJump ? ' · 빠르기 급변' : '') + (mv.note ? ' · ' + mv.note : '')) + '">' +
+          '<b>' + esc(moveLabel(mv)) + '</b>' + (warnKey || mv.tempoJump ? '<i class="fdot" aria-hidden="true"></i>' : '') +
+          (mv.note ? '<small>' + esc(PC.TRANS_LABEL[mv.trans.kind] || '메모') + '</small>' : '') + '</button>';
+      }
+      return step + '<span class="fcol' + (mv && mv.tempoJump ? ' tj' : '') + '"><em>' + (i + 1) + '</em>' + keyChip(inf.target, 'sm') +
+        '<span class="fbar"><i style="height:' + h + 'px"></i></span><small>' + (inf.bpm || '—') + '</small></span>';
+    }).join('');
+    var far = f.moves.filter(function (m) { return m && (m.level === 'far' || m.level === 'jump' || m.level === 'down'); }).length;
+    var tj = f.moves.filter(function (m) { return m && m.tempoJump; }).length;
+    var noted = f.moves.filter(function (m) { return m && m.note; }).length;
+    return '<section class="panel flow" aria-label="콘티 흐름: 곡마다 키와 빠르기">' +
+      '<div class="flow-row">' + cols + '</div>' +
+      '<p class="flow-legend">' + (far || tj ? I('alert', 'xs') + esc([far ? '키 이동 살필 곳 ' + far : '', tj ? '빠르기 급변 ' + tj : ''].filter(Boolean).join(' · ')) : I('check', 'xs') + '키와 빠르기 흐름이 자연스럽습니다') +
+      (noted ? ' · 전환 메모 ' + noted + '곳' : '') + '<span class="hint"> 막대 = BPM · 숫자를 누르면 넘어가기 칸으로</span></p>' +
       '</section>';
+  }
+  /* 곡과 곡 사이: 키 이동·연결 코드·전환 종류(바로 연결·패드·기도·말씀)·메모 */
+  function transRow(set, it, mv) {
+    if (!mv) return '';
+    var warnKey = mv.level === 'down' || mv.level === 'jump' || mv.level === 'far';
+    return '<li class="trans-row' + (warnKey || mv.tempoJump ? ' warn' : '') + (mv.note ? ' noted' : '') + '" id="tr-' + esc(it.id) + '">' +
+      '<div class="tr-head">' + I('down', 'xs') +
+      '<span class="tr-move ' + mv.level + '">' + esc(mv.from) + ' → ' + esc(mv.to) + ' <b>' + esc(moveLabel(mv)) + '</b></span>' +
+      (mv.bpmFrom && mv.bpmTo ? '<span class="tr-bpm' + (mv.tempoJump ? ' warn' : '') + '">' + mv.bpmFrom + '→' + mv.bpmTo + ' BPM</span>' : '') +
+      '<span class="tr-con">연결 코드 <b>' + esc(mv.connect) + '</b></span></div>' +
+      '<div class="tr-kinds" role="group" aria-label="넘어가기 방법">' + PC.TRANS_KINDS.map(function (k) {
+        return '<button class="chip sm" type="button" data-act="trans-kind" data-id="' + esc(set.id) + '" data-sub="' + esc(it.id) + '" data-v="' + k.v + '" aria-pressed="' + (it.trans.kind === k.v) + '">' + esc(k.label) + '</button>';
+      }).join('') + '</div>' +
+      input('trans.text', set.id, it.trans.text, '전환 메모 (예: 건반 패드 4마디, 짧은 기도)', 'text', ' autocomplete="off" aria-label="전환 메모"', it.id) +
+      '</li>';
   }
   function datalists(db) {
     var names = {};
@@ -389,7 +416,9 @@
       '<li>코드는 언제나 <b>원곡 키</b>로 적습니다. 인도 키는 콘티에서 고릅니다.</li></ul></details></div>';
     var preview = '<div class="cp-preview panel"><div class="cp-tools"><label class="mini-field">미리 듣는 키 <select class="select sm" data-act-change="preview-key">' + keyOptions(pk, minor) + '</select></label>' +
       (pk !== song.originalKey ? '<button class="btn sm" data-act="transpose-song" data-id="' + esc(song.id) + '" data-v="' + esc(pk) + '" type="button">원곡을 ' + esc(pk) + '로 바꾸기</button>' : '') + '</div>' +
-      R.sheetHtml(chart, { semis: semis, flat: flat }) + '</div>';
+      '<div class="cp-tools">' + seg('chord-mode', db.settings.view.chordMode, M.CHORD_MODES) +
+      '<button class="chip" type="button" data-act="song-lyrics" aria-pressed="' + !!ui.songLyrics + '">가사만</button></div>' +
+      songPreviewSheet(song, pk) + '</div>';
     h.push('<div class="cp-wrap mode-' + esc(ui.songMode) + '">' + (ui.songMode !== 'preview' ? editor : '') + (ui.songMode !== 'edit' ? preview : '') + '</div>');
 
     h.push(sectionHead('메모·저작권'));
@@ -413,6 +442,12 @@
       '<button class="btn danger" data-act="del-song" data-id="' + esc(song.id) + '" type="button">' + I('trash') + '이 곡 삭제</button></div>');
     h.push('<datalist id="time-list"><option value="4/4"><option value="3/4"><option value="6/8"><option value="2/4"><option value="12/8"></datalist>');
     return page(band('bar', esc(song.title), '#/songs', '<span class="season-chip">' + esc(song.originalKey) + (song.bpm ? ' · ' + song.bpm : '') + '</span>'), h.join(''));
+  }
+
+  /* 곡 미리보기 악보 (코드 표기·가사만 반영) */
+  function songPreviewSheet(song, pk) {
+    var app = A(), chart = M.parseChart(song.chordpro);
+    return '<div class="sv-sheet' + (app.ui.songLyrics ? ' lyr' : '') + '">' + R.sheetHtml(chart, { semis: M.rawDiff(song.originalKey, pk), flat: M.preferFlat(pk), chords: !app.ui.songLyrics, numKey: M.normKeyName(pk), mode: app.db.settings.view.chordMode }) + '</div>';
   }
 
   /* ================================================================ 팀 */
@@ -460,6 +495,7 @@
     { v: 'summary', label: '단톡방 요약', hint: '카카오톡 찬양팀 방에 붙여 넣는 짧은 글' },
     { v: 'slides', label: '방송실 가사', hint: '송폼 순서대로 가사만. PPT·ProPresenter에 붙이면 빈 줄마다 한 장' },
     { v: 'print', label: '인쇄 A4', hint: '첫 장 콘티 표 + 곡마다 코드 악보. 긴 곡은 2단' },
+    { v: 'lyrics', label: '가사만 A4', hint: '곡 제목과 송폼 순서 가사만(코드 없음). 싱어·회중용. 이어 반복되는 섹션은 ×2로 줄입니다' },
     { v: 'md', label: '옵시디언', hint: '노트 앱용 마크다운(YAML·표·chordpro 블록)' },
     { v: 'cho', label: 'ChordPro', hint: '다른 악보 앱(OnSong, SongBook 등)으로 옮기는 파일' }
   ];
@@ -470,7 +506,8 @@
     h.push('<p class="hint">' + cur.hint + '</p>');
     if (cur.v === 'slides') h.push('<section class="panel form-panel"><div class="field"><span>한 화면에 몇 줄</span>' + seg('exp-per', db.settings.perSlide, [{ v: 1, label: '1줄' }, { v: 2, label: '2줄' }, { v: 3, label: '3줄' }, { v: 4, label: '4줄' }]) + '</div>' +
       toggle('exp-titles', o.titles, '곡 제목 넣기', '각 곡 첫 장 위에 ■ 제목') + toggle('exp-sections', o.sections, '섹션 이름 넣기', '[코러스] 같은 표시') + '</section>');
-    if (cur.v === 'print') h.push('<section class="panel form-panel">' + toggle('exp-shape', o.shape, '기타 카포 폼으로 인쇄', '카포 곡은 손 모양 코드로') + toggle('exp-chords', o.chords, '코드 넣기', '끄면 가사만') + toggle('exp-numbers', o.numbers, '내슈빌 숫자로', '코드 대신 1 4 5 6m') + '</section>');
+    if (cur.v === 'print') h.push('<section class="panel form-panel">' + toggle('exp-shape', o.shape, '기타 카포 폼으로 인쇄', '카포 곡은 손 모양 코드로') + toggle('exp-chords', o.chords, '코드 넣기', '끄면 가사만') +
+      '<div class="field"><span>코드 표기</span>' + seg('exp-chordmode', o.chordMode, M.CHORD_MODES) + '</div><p class="hint">숫자: G키에서 C → 4, D/F# → 5/7 · 도레미: 솔키 으뜸음을 도로 읽음(D7 → 솔7)</p></section>');
     var text = exportText(db, set, cur.v);
     h.push('<div class="report-actions">' +
       '<button class="btn primary" data-act="export-share" data-id="' + esc(set.id) + '" type="button">' + I('share') + '공유</button>' +
@@ -478,6 +515,7 @@
       '<button class="btn" data-act="export-file" data-id="' + esc(set.id) + '" type="button">' + I('download') + '파일</button>' +
       '<button class="btn" data-act="export-print" data-id="' + esc(set.id) + '" type="button">' + I('print') + '인쇄</button></div>');
     if (cur.v === 'print') h.push('<div class="print-preview panel">' + R.printHtml(db, set, o) + '</div>');
+    else if (cur.v === 'lyrics') h.push('<div class="print-preview panel lyr-preview">' + R.lyricsHtml(db, set) + '</div>');
     else h.push('<pre class="report-pre">' + esc(text) + '</pre>');
     return page(band('bar', '내보내기', '#/set/' + esc(set.id), '<span class="season-chip">' + esc(set.name) + '</span>'), h.join(''));
   }
@@ -487,6 +525,7 @@
     if (type === 'md') return R.markdown(db, set);
     if (type === 'cho') return R.chordproBundle(db, set);
     if (type === 'print') return R.summary(db, set);
+    if (type === 'lyrics') return R.lyricsText(db, set);
     return R.summary(db, set);
   }
 
@@ -540,7 +579,8 @@
     h.push('<section class="panel form-panel">' +
       toggle('view-chords', v.chords, '코드 보기', '끄면 가사만') +
       toggle('view-shape', v.shape, '기타 카포 폼', '카포 곡은 손 모양 코드로') +
-      toggle('view-numbers', v.numbers, '내슈빌 숫자', '코드 대신 1 4 5 6m') +
+      '<div class="field"><span>코드 표기</span>' + seg('view-chordmode', v.chordMode, M.CHORD_MODES) + '</div>' +
+      '<p class="hint">숫자: 키 기준 도수(G키 C → 4, Em → 6m, D/F# → 5/7) · 도레미: 키의 으뜸음을 도로(G키 D7 → 솔7, Em → 라m). 곡 화면·연주 모드·인쇄에 함께 쓰입니다.</p>' +
       toggle('view-twocol', v.twoCol, '넓은 화면은 2단', '태블릿 가로·PC에서 악보를 두 줄로') +
       '<div class="field"><span>악보 글자</span>' + seg('view-size', v.size, [{ v: 0.85, label: '작게' }, { v: 1, label: '보통' }, { v: 1.2, label: '크게' }, { v: 1.45, label: '아주 크게' }]) + '</div></section>');
     h.push(sectionHead('가사 화면'));
@@ -582,6 +622,10 @@
       ['발 페달로 넘길 수 있나요?', '네. 블루투스 페이지 넘김 페달은 보통 키보드처럼 동작합니다. 연주 모드에서 PageDown·↓는 아래로, 끝에 닿으면 다음 곡으로, PageUp·↑는 반대로 움직입니다. ← →는 곡을 바로 넘깁니다.'],
       ['메트로놈과 시작음은?', '연주 모드 아래 메트로놈 버튼은 곡 BPM으로 딸깍 소리를 냅니다. "카운트인"은 한 마디만 세고 멈춥니다. 시작음 버튼은 인도 키의 으뜸음과 화음을 들려 줍니다. 처음 한 번은 화면을 눌러야 소리가 납니다(브라우저 정책).'],
       ['곡 추천은 무엇을 보나요?', '콘티의 주제·말씀 낱말과 지금 절기(대림절이면 #대림 #기다림 등)를 곡 태그와 맞춰 보고, 최근 3주 안에 부른 곡은 뒤로, 한두 달 쉰 곡은 앞으로 올립니다.'],
+      ['콘티 흐름 점검은 어떻게 보나요?', '콘티 화면 "곡" 아래에 곡마다 키와 빠르기(BPM) 막대가 나옵니다. 곡 사이 숫자(+2, -3)는 키가 몇 반음 움직이는지입니다. 점이 붙은 곳은 키가 내려가거나 멀리 떨어진 키(5도권 3칸 이상), 빠르기가 40 넘게 바뀌는 곳입니다. 곡과 곡 사이 칸에서 "바로 연결·패드·기도·말씀"을 고르고 메모를 적으면 연주 모드·인쇄·단톡방 요약에 함께 나갑니다. 연결 코드는 다음 곡 키의 딸림 7화음(G로 가면 D7)입니다.'],
+      ['가사만 크게 보거나 인쇄하려면?', '연주 모드 위쪽 "가사만"을 누르면 코드가 숨고 가사가 커집니다. 곡 화면 미리보기에도 "가사만"이 있습니다. 싱어용 종이는 내보내기 → "가사만 A4"에서 인쇄하세요.'],
+      ['자동 스크롤 빠르기는?', '곡 길이와 BPM으로 한 곡이 끝날 때쯤 끝까지 내려가도록 맞춥니다. − + 로 조절하면 그 콘티의 그 곡에 기억됩니다. 악보를 한 번 누르거나 스페이스(페달)를 누르면 잠깐 멈춥니다.'],
+      ['숫자·도레미 코드는?', '설정 또는 연주 모드 보기 설정에서 "코드 표기"를 숫자나 도레미로 바꿉니다. 숫자는 키 기준 도수(1 4 5 6m), 도레미는 키의 으뜸음을 도로 읽습니다(G키 D7 → 솔7). 7·maj7·sus 같은 꼬리와 슬래시 베이스(5/7, 솔/시)도 그대로 둡니다.'],
       ['흐름 점검 경고는 꼭 따라야 하나요?', '아닙니다. 키가 내려가거나 크게 뛰는 곳, 같은 키가 세 곡 넘게 이어지는 곳, 지난주에도 부른 곡을 알려 드릴 뿐입니다. 판단은 인도자의 몫입니다.'],
       ['기록은 어디에 저장되나요?', '이 기기의 브라우저 안(IndexedDB)에만 저장됩니다. 휴대폰을 바꾸기 전에 데이터 · 백업에서 백업 파일을 받아 두세요.'],
       ['홈 화면에 설치하려면?', '안드로이드 크롬: 메뉴 → 홈 화면에 추가(또는 설치). 아이폰 사파리: 공유 버튼 → 홈 화면에 추가. 설치하면 예배당 와이파이 없이도 열립니다.']
@@ -612,6 +656,6 @@
   PC.Views = {
     band: band, field: field, seg: seg, empty: empty, keyOptions: keyOptions, picker: picker, exportText: exportText, EXPORTS: EXPORTS, rangeOf: rangeOf,
     home: home, sets: sets, setEditor: setEditor, songs: songs, songEditor: songEditor, team: team, more: more,
-    exportView: exportView, usage: usageView, settings: settings, data: data, help: help, receive: receive, datalists: datalists, av: av
+    exportView: exportView, usage: usageView, songPreviewSheet: songPreviewSheet, settings: settings, data: data, help: help, receive: receive, datalists: datalists, av: av
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,8 @@
 /* =========================================================================
-   절기 설교 플래너 1.0 — sample (익명 예시)
+   절기 설교 플래너 1.1 — sample (익명 예시)
    설교자·교회는 가상입니다. 날짜는 오늘을 기준으로 만들고,
    제목은 그날의 성서정과·특별한 날에 맞춰 붙입니다(직접 지은 제목).
+   1.1: 지난 주일·이번·다음 주일 예배 순서(가상의 이름, 찬송은 번호만).
    ========================================================================= */
 (function (root) {
   'use strict';
@@ -38,6 +39,26 @@
   var PSALMS = [['시편 1편', '시냇가에 심은 나무'], ['시편 23편', '부족함이 없는 사람'], ['시편 46편', '피난처 되시는 하나님'], ['시편 90편', '우리의 날을 계수하는 지혜'],
     ['시편 121편', '눈을 들어 산을 보니'], ['시편 139편', '나를 아시는 주님'], ['시편 103편', '내 영혼아 여호와를 송축하라'], ['시편 42편', '목마른 사슴처럼']];
 
+  /* 예배 순서 예시: [사회, 대표기도, 봉헌기도, 찬송 번호 셋, 교독문 번호]. 지난 주일과 다음 주일에 같은 찬송(305장)을 넣어 겹침 알림을 보여 줌 */
+  var ORDERS = [
+    ['김예시 장로', '이보기 권사', '박샘플 집사', ['8', '305', '288'], '12'],
+    ['최가상 장로', '오모범 장로', '윤예문 권사', ['64', '393', '94'], '15'],
+    ['김예시 장로', '서보기 집사', '강샘플 권사', ['21', '305', '425'], '20']
+  ];
+  function withOrder(p, o) {
+    p.leader = o[0];
+    var h = 0;
+    p.order = LP.fromTemplate('sunday', p).map(function (x) {
+      if (x.kind === 'hymn') x.num = o[3][h++] || '';
+      if (x.kind === 'responsive') x.num = o[4];
+      if (x.kind === 'call') x.person = o[0];
+      if (x.kind === 'prayer') x.person = o[1];
+      if (x.kind === 'offering') x.person = o[2];
+      if (x.kind === 'choir') x.person = '시온 찬양대';
+      if (x.kind === 'benediction') x.person = p.preacher;
+      return x;
+    });
+  }
   function build() {
     var t = LP.todayISO(), who = '정다온', mode = 'creation';
     var db = LP.emptyDB();
@@ -49,7 +70,8 @@
     function status(date, p) {
       var d = LP.daysBetween(t, date);
       if (d < 0) LP.setStatus(p, 'done');
-      else if (d <= 7) { LP.setStatus(p, 'draft'); p.checks.music = true; if (d <= 1) p.checks.manuscript = true; }
+      else if (d <= 1) { LP.setStatus(p, 'done'); p.checks.music = true; p.checks.bulletin = true; }
+      else if (d <= 7) { LP.setStatus(p, 'draft'); p.checks.music = true; }
       else if (d <= 21 && p.title) LP.setStatus(p, 'study');
       else p.status = 'idea';
       if (d < 0) { p.checks.music = true; p.checks.bulletin = true; }
@@ -69,7 +91,8 @@
       if (i >= 9) { title = ''; } /* 먼 주일은 아직 비어 있음 */
       if (i === 10) continue;
       var extra = i === 0 ? { bigIdea: '하나님은 약속하신 그대로, 우리와 함께 계시려고 가장 낮은 자리로 오신다.', notes: '본문 흐름: 약속 → 순종 → 찬양. 원어 메모는 설교 워크벤치에서.', music: '대림·성탄 찬송 2곡, 봉헌 특송' } : null;
-      add(d, '주일예배', title, title ? scr : '', inf.rcl ? sSeason.id : '', extra);
+      var sp0 = add(d, '주일예배', title, title ? scr : '', inf.rcl ? sSeason.id : '', extra);
+      if (ORDERS[i + 1]) withOrder(sp0, ORDERS[i + 1]);
     }
     /* 앞으로 90일 안의 평일 큰 날 */
     LP.Lectionary && root.Liturgy.upcomingSpecials(LP.parseISO(t), 90).forEach(function (x) {

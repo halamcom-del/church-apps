@@ -1,5 +1,5 @@
 /* =========================================================================
-   설교 워크벤치 2.1 — sample (익명 예시)
+   설교 워크벤치 2.3 — sample (익명 예시)
    설교자·교회는 가상 인물입니다. 본문은 공개된 개역한글(1961) 또는 직접 옮긴 사역만 씁니다.
    날짜는 오늘을 기준으로 만듭니다.
    ========================================================================= */
@@ -106,7 +106,11 @@
           illustrations: '', conclusion: '오늘 밤 골짜기를 걷는 분이 계시다면, 그 자리에서 "주께서 나와 함께 하심이라" 한 줄만 붙드십시오.'
         },
         share: { questions: '1. 요즘 내가 지나고 있는 "골짜기"는?\n2. 하나님께 "주께서"라고 직접 말해 본 기도를 나눠 봅시다.', memo: '' },
-        after: { minutes: 21, place: '본당', reflection: '4절 말투 변화에서 반응이 컸다. 결론을 더 짧게 해도 좋았겠다.' }
+        after: { reflection: '4절 말투 변화에서 반응이 컸다. 결론을 더 짧게 해도 좋았겠다.' },
+        deliveries: [
+          { id: 'dv_s_ps23_1', date: SB.addDays(t, -16), place: '예시교회 본당', worshipType: '수요예배', minutes: 21, note: '' },
+          { id: 'dv_s_ps23_2', date: SB.addDays(t, -9), place: '○○요양원', worshipType: '병원·요양원 예배', minutes: 20, note: '어르신들과 1절을 함께 외움. 큰 글씨 본문을 미리 나눠 드리면 좋겠다.' }
+        ]
       },
       {
         id: 'p_s_prodigal', title: '아직 거리가 먼데', scripture: '누가복음 15:11-24', date: SB.addDays(sun, -56),
@@ -116,7 +120,7 @@
         words: [{ original: 'σπλαγχνίζομαι', translit: 'splanchnizomai', strong: 'G4697', grammar: '동사 수동태 디포넌트', meaning: '불쌍히 여기다(창자가 끊어지듯)', note: '20절', verse: '20' }],
         sermon: { intro: '', points: [{ title: '떠나는 아들' }, { title: '스스로 돌이킴' }, { title: '아직 거리가 먼데' }],
           illustrations: '이번 주에 내려놓기 어려운 것 한 가지를 종이에 적어 보십시오. 그리고 그 옆에 "아버지가 달려오신다"라고 적어 두십시오. 아직 길이 멀어 보여도, 아버지는 이미 보고 계십니다.', conclusion: '' },
-        after: { minutes: 27, place: '', reflection: '' }
+        after: { minutes: 27, place: '', reflection: '' } /* 2.2 형식 그대로 — 전한 기록으로 옮겨지는지 보여 줌 */
       },
       {
         id: 'p_s_pray', title: '쉬지 말고', scripture: '데살로니가전서 5:16-18', date: SB.addDays(t, -6),
@@ -126,7 +130,16 @@
         sermon: { intro: '기도가 어렵다고 느끼실 때가 있습니다.', points: [{ title: '항상', text: '' }, { title: '쉬지 말고', text: '' }, { title: '범사에', text: '' }], illustrations: '', conclusion: '' }
       }
     ];
-    var db = SB.normalize({ settings: { preacher: who, church: '예시교회', onboarded: true, targetMinutes: 25 }, projects: list });
+    function at(n) { return SB.addDays(t, n) + 'T09:00:00.000Z'; }
+    var seeds = [
+      { id: 'sd_s_raah', kind: 'thought', text: '"보다"와 "준비하다"가 한 낱말(라아) — 하나님은 미리 보시는 분', ref: '창 22:8', tags: ['여호와이레'], createdAt: at(-5) },
+      { id: 'sd_s_lamp', kind: 'illus', text: '정전된 밤, 손전등 하나로 온 식구가 한 방에 모였던 기억. 빛이 작을수록 서로 가까이 앉는다.', ref: '', tags: ['성탄', '빛'], createdAt: at(-3) },
+      { id: 'sd_s_stone', kind: 'question', text: '야곱은 왜 하필 돌을 베개로 삼았을까? 광야의 밤과 집을 떠난 마음', ref: '창 28:11', tags: ['야곱'], createdAt: at(-30) },
+      { id: 'sd_s_ruth', kind: 'passage', text: '룻 1:16 — "어머니의 하나님이 나의 하나님이 되시리니" 떠나지 않는 사랑', ref: '', tags: ['가족', '충성'], createdAt: at(-40) },
+      { id: 'sd_s_notebook', kind: 'illus', text: '감사 공책을 십 년째 쓰는 어느 집사님 — 하루 세 줄, 아픈 날에도 한 줄은 적는다.', ref: '', tags: ['감사', '기도'], createdAt: at(-21), usedIn: [] }
+    ];
+    var db = SB.normalize({ settings: { preacher: who, church: '예시교회', onboarded: true, targetMinutes: 25 }, projects: list,
+      seeds: seeds.map(function (x) { return SB.makeSeed(x); }) });
     db.settings.lastProjectId = 'p_s_moriah';
     return db;
   }

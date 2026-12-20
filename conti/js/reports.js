@@ -1,16 +1,17 @@
 /* =========================================================================
-   찬양 콘티 2.0 — reports (DOM 없음)
+   찬양 콘티 2.3 — reports (DOM 없음)
    코드시트 HTML · 단톡방 요약 · 방송실 슬라이드 · 인쇄 A4 · 옵시디언 · ChordPro 묶음
-   · 사용 보고(CCLI) · 곡 파일 가져오기
+   · 가사만 A4 · 사용 보고(CCLI) · 곡 파일 가져오기
    ========================================================================= */
 (function (root) {
   'use strict';
   var PC = root.PC, M = PC.Music, esc = PC.esc;
 
   /* ------------------------------------------------------------ 코드시트 HTML */
-  function segs(lyric, chords, semis, flat, numKey) {
+  function chordName(ch, o) { return M.chordDisplay(M.transposeChord(ch, o.semis || 0, o.flat), o.numKey, o.mode); }
+  function segs(lyric, chords, o) {
     var n = lyric.length, chs = M.arr(chords).slice(0).sort(function (a, b) { return a.pos - b.pos; });
-    function name(ch) { var t = M.transposeChord(ch, semis || 0, flat); return numKey ? M.chordToNumber(t, numKey) : t; }
+    function name(ch) { return chordName(ch, o); }
     if (!chs.length) return [{ ch: '', text: lyric }];
     var out = [], first = M.clamp(chs[0].pos, 0, n);
     if (first > 0) out.push({ ch: '', text: lyric.slice(0, first) });
@@ -27,21 +28,22 @@
     if (!lyric.trim() && !chords.length) return '';
     if (!chords.length) return '<div class="ln">' + esc(lyric) + '</div>';
     if (!lyric.trim()) return '<div class="ln instr">' + chords.map(function (c) {
-      var t = M.transposeChord(c.ch, o.semis || 0, o.flat);
-      return '<i class="ch">' + esc(o.numKey ? M.chordToNumber(t, o.numKey) : t) + '</i>';
+      return '<i class="ch">' + esc(chordName(c.ch, o)) + '</i>';
     }).join('<span class="bar">/</span>') + '</div>';
-    return '<div class="ln">' + segs(lyric, chords, o.semis, o.flat, o.numKey).map(function (sg) {
+    return '<div class="ln">' + segs(lyric, chords, o).map(function (sg) {
       return '<span class="sg"><i class="ch">' + (sg.ch ? esc(sg.ch) : '&nbsp;') + '</i><span class="tx">' + (sg.text ? esc(sg.text) : '&nbsp;') + '</span></span>';
     }).join('') + '</div>';
   }
-  /* opt: semis, flat, chords(bool), numKey(내슈빌 기준 키 or ''), sections(resolveForm 결과), labels(bool) */
+  /* opt: semis, flat, chords(bool), numKey(숫자·도레미 기준 키 or ''), mode(''|'num'|'doremi'), sections(resolveForm 결과)
+     numKey만 주면 2.2처럼 숫자로 봄 */
   function sheetHtml(chart, opt) {
     opt = opt || {};
-    var o = { semis: opt.semis || 0, flat: !!opt.flat, chords: opt.chords !== false, numKey: opt.numKey || '' };
+    var o = { semis: opt.semis || 0, flat: !!opt.flat, chords: opt.chords !== false, numKey: opt.numKey || '', mode: opt.mode != null ? opt.mode : (opt.numKey ? 'num' : '') };
+    if (!o.numKey) o.mode = '';
     var secs = opt.sections || M.arr(chart && chart.sections).map(function (s) { return { key: s.label, section: s }; });
     if (!secs.length) return '<div class="csheet empty-sheet">코드·가사를 넣으면 여기에 악보가 나타납니다.</div>';
     var prevKey = null;
-    return '<div class="csheet' + (o.chords ? '' : ' lyrics-only') + '">' + secs.map(function (p) {
+    return '<div class="csheet' + (o.chords ? '' : ' lyrics-only') + (o.mode ? ' cm-' + o.mode : '') + '">' + secs.map(function (p) {
       var rep = prevKey === p.key && p.key;
       prevKey = p.key;
       var body = p.section.lines.map(function (ln) { return lineHtml(ln, o); }).join('');
@@ -59,6 +61,7 @@
     if (!set.items.length) L.push('(아직 곡이 없습니다)');
     set.items.forEach(function (it, i) {
       var inf = PC.itemInfo(db, it, {});
+      if (i > 0 && PC.hasTrans(it)) L.push('   ⤵ ' + PC.transText(it) + ' (연결 ' + M.dominantOf(inf.target) + ')');
       L.push((i + 1) + '. ' + inf.song.title);
       var p = ['Key ' + inf.target + (inf.diff ? ' (원곡 ' + inf.origKey + ')' : '')];
       if (inf.capo) p.push('카포 ' + inf.capo + ' ' + inf.capoForm + '폼');
@@ -111,14 +114,20 @@
   }
 
   /* ------------------------------------------------------------ 인쇄 A4 */
+  function modeOf(view) { return view.chordMode != null ? view.chordMode : (view.numbers ? 'num' : ''); }
+  function transRow(f, i, cols) {
+    var mv = f.moves[i];
+    if (!mv || !mv.note) return '';
+    return '<tr class="ptrans"><td></td><td colspan="' + cols + '">⤵ ' + esc(mv.note) + ' <small>(' + esc(mv.from) + '→' + esc(mv.to) + ' · 연결 ' + esc(mv.connect) + ')</small></td></tr>';
+  }
   function printHtml(db, set, view) {
     view = view || {};
-    var f = PC.flowCheck(db, set);
+    var f = PC.flowCheck(db, set), mode = modeOf(view);
     var h = '<section class="pg first"><h1>' + esc(set.name) + '</h1><p class="pmeta">' + esc(PC.fmtDate(set.date)) +
       (set.leader ? ' · 인도 ' + esc(set.leader) : '') + (set.scripture ? ' · 말씀 ' + esc(set.scripture) : '') + (set.theme ? ' · 주제 ' + esc(set.theme) : '') + '</p>';
     h += '<table><thead><tr><th>#</th><th>곡</th><th>Key</th><th>카포</th><th>BPM</th><th>송폼</th><th>메모</th></tr></thead><tbody>' + set.items.map(function (it, i) {
       var inf = f.infos[i];
-      return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(inf.song.title) + '</b></td><td>' + esc(inf.target) + (inf.diff ? ' <small>(' + esc(inf.origKey) + ' ' + M.diffLabel(inf.diff) + ')</small>' : '') + '</td><td>' +
+      return transRow(f, i, 6) + '<tr><td>' + (i + 1) + '</td><td><b>' + esc(inf.song.title) + '</b></td><td>' + esc(inf.target) + (inf.diff ? ' <small>(' + esc(inf.origKey) + ' ' + M.diffLabel(inf.diff) + ')</small>' : '') + '</td><td>' +
         (inf.capo ? inf.capo + ' <small>' + esc(inf.capoForm) + '폼</small>' : '—') + '</td><td>' + (inf.bpm || '—') + '</td><td>' + esc(inf.form) + '</td><td>' + esc(it.note) + '</td></tr>';
     }).join('') + '</tbody></table>';
     if (set.team.length) h += '<p class="pteam"><b>섬기는 사람</b> ' + set.team.filter(function (t) { return t.name; }).map(function (t) { return esc(t.role) + ' ' + esc(t.name); }).join(' · ') + '</p>';
@@ -130,11 +139,59 @@
       var long = secs.sections.reduce(function (n, p) { return n + p.section.lines.length; }, 0) > 26;
       h += '<section class="pg song' + (long ? ' two-col' : '') + '"><h2>' + (i + 1) + '. ' + esc(inf.song.title) + '</h2><p class="pmeta">' + esc(PC.legend(inf)) +
         (inf.shape ? ' · 카포 폼 표기(' + esc(inf.shapeKey) + ')' : '') + (inf.form ? ' · ' + esc(inf.form) : '') + '</p>' +
+        (i > 0 && PC.hasTrans(it) ? '<p class="pnote ptr">⤵ 앞 곡에서: ' + esc(PC.transText(it)) + ' · 연결 ' + esc(M.dominantOf(inf.target)) + '</p>' : '') +
         (it.note ? '<p class="pnote">↳ ' + esc(it.note) + '</p>' : '') +
-        (inf.chartHas ? sheetHtml(inf.chart, { semis: inf.semis, flat: inf.flat, chords: view.chords !== false, numKey: view.numbers ? inf.dispKey : '', sections: secs.sections }) : '<p>(코드·가사 없음)</p>') +
+        (inf.chartHas ? sheetHtml(inf.chart, { semis: inf.semis, flat: inf.flat, chords: view.chords !== false, numKey: mode ? inf.dispKey : '', mode: mode, sections: secs.sections }) : '<p>(코드·가사 없음)</p>') +
         (inf.song.copyright || inf.song.ccli ? '<p class="pcopy">' + esc([inf.song.copyright, inf.song.ccli ? 'CCLI ' + inf.song.ccli : ''].filter(Boolean).join(' · ')) + '</p>' : '') + '</section>';
     });
     return h;
+  }
+
+  /* ------------------------------------------------------------ 2.3 가사만 (싱어·회중용 A4) */
+  /* 곡마다 송폼 순서대로 가사만. 바로 이어 반복되는 섹션은 "(코러스 반복)" 한 줄로 줄임. */
+  function lyricsBlocks(db, set) {
+    return set.items.map(function (it, i) {
+      var inf = PC.itemInfo(db, it, {}), picked = M.resolveForm(inf.chart, inf.formList).sections, out = [], prev = null;
+      picked.forEach(function (p) {
+        var lines = p.section.lines.filter(function (ln) { return ln.type === 'lyric' || ln.type === 'blank'; })
+          .map(function (ln) { return ln.type === 'blank' ? '' : String(ln.lyric || '').replace(/\s+/g, ' ').trim(); });
+        while (lines.length && !lines[lines.length - 1]) lines.pop();
+        if (!lines.some(Boolean)) return;
+        if (prev && prev.key === p.key && p.key) { prev.times++; return; }
+        prev = { key: p.key, title: p.key ? M.sectionTitle(p.key) : '', lines: lines.filter(function (l, k) { return l || (k && lines[k - 1]); }), times: 1 };
+        out.push(prev);
+      });
+      return { no: i + 1, title: inf.song.title, key: inf.target, trans: i > 0 ? PC.transText(it) : '', blocks: out, copy: [inf.song.copyright, inf.song.ccli ? 'CCLI ' + inf.song.ccli : ''].filter(Boolean).join(' · ') };
+    });
+  }
+  function lyricsHtml(db, set) {
+    var songs = lyricsBlocks(db, set);
+    var h = '<section class="pg lyr-pg"><h1>' + esc(set.name) + '</h1><p class="pmeta">' + esc(PC.fmtDate(set.date)) +
+      (set.leader ? ' · 인도 ' + esc(set.leader) : '') + (set.scripture ? ' · 말씀 ' + esc(set.scripture) : '') + '</p>';
+    h += songs.map(function (s) {
+      return (s.trans ? '<p class="lyr-trans">⤵ ' + esc(s.trans) + '</p>' : '') +
+        '<article class="lyr-song"><h2>' + s.no + '. ' + esc(s.title) + '</h2>' +
+        (s.blocks.length ? s.blocks.map(function (b) {
+          return '<div class="lyr-sec">' + (b.title ? '<h4>' + esc(b.title) + (b.times > 1 ? ' <small>×' + b.times + '</small>' : '') + '</h4>' : '') +
+            b.lines.map(function (l) { return l ? '<p>' + esc(l) + '</p>' : '<p class="gap"></p>'; }).join('') + '</div>';
+        }).join('') : '<p class="lyr-none">(가사 없음)</p>') +
+        (s.copy ? '<p class="pcopy">' + esc(s.copy) + '</p>' : '') + '</article>';
+    }).join('');
+    return h + '</section>';
+  }
+  function lyricsText(db, set) {
+    var L = [set.name + ' · ' + PC.fmtDate(set.date), ''];
+    lyricsBlocks(db, set).forEach(function (s) {
+      if (s.trans) L.push('⤵ ' + s.trans, '');
+      L.push(s.no + '. ' + s.title, '');
+      s.blocks.forEach(function (b) {
+        if (b.title) L.push('[' + b.title + (b.times > 1 ? ' ×' + b.times : '') + ']');
+        L.push.apply(L, b.lines);
+        L.push('');
+      });
+      if (!s.blocks.length) L.push('(가사 없음)', '');
+    });
+    return L.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 
   /* ------------------------------------------------------------ 옵시디언 */
@@ -163,6 +220,7 @@
       var inf = f.infos[i];
       L.push('### ' + (i + 1) + '. ' + inf.song.title, '', '- ' + PC.legend(inf));
       if (inf.form) L.push('- 송폼: ' + inf.form);
+      if (i > 0 && PC.hasTrans(it)) L.push('- 앞 곡에서 넘어가기: ' + PC.transText(it) + ' (연결 ' + M.dominantOf(inf.target) + ')');
       if (it.note) L.push('- 인도 메모: ' + it.note);
       if (inf.song.memo) L.push('- 곡 메모: ' + inf.song.memo);
       L.push('');
@@ -246,7 +304,7 @@
   }
 
   PC.Reports = {
-    sheetHtml: sheetHtml, summary: summary, slidesForSet: slidesForSet, slidesText: slidesText, printHtml: printHtml,
+    sheetHtml: sheetHtml, summary: summary, lyricsBlocks: lyricsBlocks, lyricsHtml: lyricsHtml, lyricsText: lyricsText, slidesForSet: slidesForSet, slidesText: slidesText, printHtml: printHtml,
     markdown: markdown, songChordPro: songChordPro, chordproBundle: chordproBundle, importSongs: importSongs,
     usageCSV: usageCSV, usageText: usageText, mdToHtml: mdToHtml
   };

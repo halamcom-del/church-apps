@@ -1,5 +1,5 @@
 /* =========================================================================
-   설교 워크벤치 2.1 — core (순수 로직: DOM 없음, Node 테스트 가능)
+   설교 워크벤치 2.3 — core (순수 로직: DOM 없음, Node 테스트 가능)
    스키마 v2 · 1.0 이전 · 절 파싱 · 글자 수·설교 시간 · 말 속도 측정 · 설교 이력·지도
    ========================================================================= */
 (function (root) {
@@ -188,13 +188,25 @@
         preacher: '', church: '', theme: 'auto', fontScale: 1, seasonMode: 'creation', cpm: CPM_DEFAULT, targetMinutes: 25,
         pulpit: { size: 1.3, theme: 'light' }, lastBackupAt: '', onboarded: false, lastProjectId: ''
       },
-      projects: []
+      projects: [], seeds: []
     };
   }
   function word(w) { w = w || {}; return { id: str(w.id) || uid('w'), original: str(w.original), translit: str(w.translit), strong: str(w.strong), grammar: str(w.grammar), meaning: str(w.meaning), note: str(w.note), verse: str(w.verse) }; }
   function tradition(h) { h = h || {}; return { id: str(h.id) || uid('h'), type: str(h.type) || '미드라시', source: str(h.source), content: str(h.content), insight: str(h.insight) }; }
   function crossRef(r) { r = r || {}; return { id: str(r.id) || uid('r'), ref: str(r.ref), note: str(r.note) }; }
-  function point(pt) { pt = pt || {}; return { id: str(pt.id) || uid('pt'), title: str(pt.title), text: str(pt.text), note: str(pt.note) }; }
+  function point(pt) {
+    pt = pt || {};
+    var o = { id: str(pt.id) || uid('pt'), title: str(pt.title), text: str(pt.text), note: str(pt.note) };
+    if (pt.hint) o.hint = str(pt.hint); /* 2.3 설교 틀: 빈 제목 칸에 보이는 안내 */
+    return o;
+  }
+  /* 2.3 전한 곳 기록: 한 설교를 여러 곳에서 전할 수 있음 */
+  function delivery(d, p) {
+    d = d || {};
+    var date = parseISO(str(d.date)) ? str(d.date).slice(0, 10) : (p && p.date) || todayISO();
+    return { id: str(d.id) || uid('dv'), date: date, place: str(d.place).trim(), worshipType: str(d.worshipType) || (p && p.worshipTypes && p.worshipTypes[0]) || '',
+      minutes: Math.max(0, Math.min(180, parseInt(d.minutes, 10) || 0)), note: str(d.note) };
+  }
   function question(q) {
     if (typeof q === 'string') q = { q: q };
     q = q || {};
@@ -227,10 +239,16 @@
         points: Array.isArray(sm.points) ? sm.points.map(point) : [point(), point(), point()]
       },
       share: { questions: str(raw.share && raw.share.questions), memo: str(raw.share && raw.share.memo) },
-      after: { minutes: parseInt(raw.after && raw.after.minutes, 10) || 0, reflection: str(raw.after && raw.after.reflection), place: str(raw.after && raw.after.place) },
+      after: { reflection: str(raw.after && raw.after.reflection) },
+      deliveries: [],
       received: raw.received && raw.received.from != null ? { from: str(raw.received.from), at: str(raw.received.at) } : null,
-      planRef: str(raw.planRef)
+      planRef: str(raw.planRef), template: str(raw.template)
     };
+    if (Array.isArray(raw.deliveries)) p.deliveries = raw.deliveries.map(function (d) { return delivery(d, p); });
+    else if (raw.after && ((parseInt(raw.after.minutes, 10) || 0) > 0 || str(raw.after.place).trim())) {
+      /* 2.2까지의 after.minutes·place → 첫 번째 전한 기록으로 옮김 */
+      p.deliveries.push(delivery({ date: p.date, place: raw.after.place, minutes: raw.after.minutes }, p));
+    }
     if (!status) p.status = guessStatus(p);
     return p;
   }
@@ -259,6 +277,7 @@
     st.onboarded = !!s.onboarded || (raw.version === 1 && Array.isArray(raw.projects));
     d.projects = (Array.isArray(raw.projects) ? raw.projects : []).map(normalizeProject);
     d.projects.forEach(function (p) { if (!p.targetMinutes) p.targetMinutes = st.targetMinutes; });
+    d.seeds = (Array.isArray(raw.seeds) ? raw.seeds : []).map(seed).filter(function (x) { return x.text.trim(); });
     if (raw.createdAt) d.createdAt = str(raw.createdAt);
     return d;
   }
@@ -274,7 +293,8 @@
       p.words.map(function (w) { return [w.original, w.translit, w.strong, w.meaning, w.note].join(' '); }).join(' '),
       p.haggadah.map(function (h) { return [h.type, h.source, h.content, h.insight].join(' '); }).join(' '),
       p.crossRefs.map(function (r) { return r.ref + ' ' + r.note; }).join(' '),
-      p.sermon.intro, p.sermon.points.map(function (x) { return x.title + ' ' + x.text; }).join(' '), p.sermon.illustrations, p.sermon.conclusion].join(' ').toLowerCase();
+      p.sermon.intro, p.sermon.points.map(function (x) { return x.title + ' ' + x.text; }).join(' '), p.sermon.illustrations, p.sermon.conclusion,
+      (p.deliveries || []).map(function (d) { return d.place + ' ' + d.note; }).join(' ')].join(' ').toLowerCase();
   }
   function filterProjects(list, o) {
     o = o || {};
@@ -317,7 +337,9 @@
     list.forEach(function (p) {
       p.worshipTypes.forEach(function (t) { byType[t] = (byType[t] || 0) + 1; });
       months[Number(p.date.slice(5, 7)) - 1]++;
-      if (p.after.minutes) mins.push(p.after.minutes);
+    });
+    db.projects.forEach(function (p) {
+      p.deliveries.forEach(function (d) { if (d.minutes && d.date.slice(0, 4) === String(year) && !p.received) mins.push(d.minutes); });
     });
     return { count: list.length, byType: byType, months: months, avgMinutes: mins.length ? Math.round(mins.reduce(function (a, b) { return a + b; }, 0) / mins.length) : 0 };
   }
@@ -433,21 +455,28 @@
   function reflectionDue(db) {
     var t = todayISO();
     return db.projects.filter(function (p) {
-      return !p.received && p.date < t && daysBetween(p.date, t) <= 21 && (p.sermon.points.length || p.status === 'preached') && !p.after.reflection && !p.after.minutes;
+      return !p.received && p.date < t && daysBetween(p.date, t) <= 21 && (p.sermon.points.length || p.status === 'preached') && !p.after.reflection && !actualMinutes(p);
     }).sort(byDateDesc)[0] || null;
   }
   /* 실제 걸린 시간과 목표 시간 차이 (분, 평균) */
+  /* 2.3: 전한 기록마다 한 줄 → [{project, delivery, minutes, target, diff}] */
   function timeHabit(db) {
-    var rows = db.projects.filter(function (p) { return p.after.minutes && p.targetMinutes; }).sort(byDateDesc).slice(0, 12);
+    var rows = [];
+    db.projects.forEach(function (p) {
+      if (p.received || !p.targetMinutes) return;
+      p.deliveries.forEach(function (d) { if (d.minutes) rows.push({ project: p, delivery: d, date: d.date, minutes: d.minutes, target: p.targetMinutes, diff: d.minutes - p.targetMinutes }); });
+    });
+    rows.sort(function (a, b) { return b.date.localeCompare(a.date); });
+    rows = rows.slice(0, 12);
     if (!rows.length) return { count: 0, avgDiff: 0, rows: [] };
-    var diff = rows.reduce(function (a, p) { return a + (p.after.minutes - p.targetMinutes); }, 0) / rows.length;
+    var diff = rows.reduce(function (a, r) { return a + r.diff; }, 0) / rows.length;
     return { count: rows.length, avgDiff: Math.round(diff * 10) / 10, rows: rows };
   }
   function moveItem(arr, i, dir) { var j = i + dir; if (i < 0 || j < 0 || j >= arr.length) return false; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; return true; }
   function duplicateProject(p) {
     var c = normalizeProject(JSON.parse(JSON.stringify(p)));
     c.id = uid('p'); c.title = (p.title || '제목 없음') + ' (복사본)'; c.status = 'idea'; c.received = null;
-    c.after = { minutes: 0, reflection: '', place: '' };
+    c.after = { reflection: '' }; c.deliveries = [];
     c.date = nextSundayISO(addDays(todayISO(), 1));
     ['words', 'haggadah', 'crossRefs'].forEach(function (k) { c[k].forEach(function (x) { x.id = uid(k.charAt(0)); }); });
     c.sermon.points.forEach(function (x) { x.id = uid('pt'); });
@@ -457,11 +486,15 @@
   }
   function newProject(db, seed) {
     seed = seed || {};
-    return normalizeProject({
+    var p = normalizeProject({
       title: seed.title || '', scripture: seed.scripture || '', date: seed.date || nextSundayISO(addDays(todayISO(), 1)),
       worshipTypes: seed.worshipTypes || ['주일예배'], preacher: db.settings.preacher, series: seed.series || '',
       targetMinutes: db.settings.targetMinutes, status: 'idea'
     });
+    if (seed.template) applyTemplate(p, seed.template);
+    var tm = parseInt(seed.targetMinutes, 10);
+    if (tm > 0) p.targetMinutes = Math.min(90, tm);
+    return p;
   }
 
   /* ---------------------------------------------------------------- 5호 절기 설교 플래너와 주고받기
@@ -510,7 +543,201 @@
     return res;
   }
 
+  /* ---------------------------------------------------------------- 2.3 설교 씨앗함
+     db.seeds: [{id, text, kind thought|illus|passage|question, ref, tags[], createdAt, updatedAt, seenAt, usedIn[]}]
+     백업에는 들어가고, 설교 파일·플래너 묶음에는 들어가지 않음(쓴 씨앗은 이미 원고 안에 있음). */
+  var SEED_KINDS = [{ v: 'thought', label: '생각' }, { v: 'illus', label: '예화' }, { v: 'passage', label: '본문' }, { v: 'question', label: '질문' }];
+  function seedKindLabel(v) { for (var i = 0; i < SEED_KINDS.length; i++) if (SEED_KINDS[i].v === v) return SEED_KINDS[i].label; return '생각'; }
+  function seed(s) {
+    s = s || {};
+    var t = now().toISOString(), ref = str(s.ref).trim(), r = ref ? B.parseRef(ref) : null, used = {};
+    return {
+      id: str(s.id) || uid('sd'), text: str(s.text).trim(),
+      kind: SEED_KINDS.some(function (k) { return k.v === s.kind; }) ? s.kind : 'thought',
+      ref: r ? B.formatRef(r) : ref, tags: splitTags(s.tags),
+      createdAt: str(s.createdAt) || t, updatedAt: str(s.updatedAt) || str(s.createdAt) || t, seenAt: str(s.seenAt),
+      usedIn: (Array.isArray(s.usedIn) ? s.usedIn : []).map(str).filter(function (x) { if (!x || used[x]) return false; used[x] = 1; return true; })
+    };
+  }
+  /* 빠르게 적은 한 줄에서 본문(창 22:8)과 #태그를 알아봄 */
+  function makeSeed(raw) {
+    raw = raw || {};
+    var text = str(raw.text).trim(), tags = splitTags(raw.tags), m, re = /#([^\s#,.!?]+)/g;
+    while ((m = re.exec(text))) tags.push(m[1]);
+    var ref = str(raw.ref).trim();
+    if (!ref) { var f = B.findRefs(text)[0]; if (f) ref = B.formatRef(f); }
+    return seed({ id: raw.id, text: text, kind: raw.kind, ref: ref, tags: tags, createdAt: raw.createdAt, usedIn: raw.usedIn, seenAt: raw.seenAt });
+  }
+  function seedRef(s) { return s && s.ref ? B.parseRef(s.ref) : null; }
+  function filterSeeds(list, o) {
+    o = o || {};
+    var toks = str(o.q).toLowerCase().split(/\s+/).filter(Boolean);
+    return list.filter(function (s) {
+      if (o.kind && s.kind !== o.kind) return false;
+      if (o.book) { var r = seedRef(s); if (!r || String(r.book.n) !== String(o.book)) return false; }
+      if (o.tag && s.tags.indexOf(o.tag) < 0) return false;
+      if (o.unused && s.usedIn.length) return false;
+      if (!toks.length) return true;
+      var t = [s.text, s.ref, s.tags.join(' '), seedKindLabel(s.kind)].join(' ').toLowerCase();
+      return toks.every(function (k) { return t.indexOf(k) >= 0; });
+    }).sort(function (a, b) { return String(b.createdAt).localeCompare(String(a.createdAt)); });
+  }
+  function seedBooks(db) {
+    var m = {};
+    db.seeds.forEach(function (s) { var r = seedRef(s); if (r) m[r.book.n] = 1; });
+    return Object.keys(m).map(Number).sort(function (a, b) { return a - b; }).map(function (n) { return B.BOOKS[n - 1]; });
+  }
+  function seedTags(db) {
+    var m = {}; db.seeds.forEach(function (s) { s.tags.forEach(function (t) { m[t] = (m[t] || 0) + 1; }); });
+    return Object.keys(m).sort(function (a, b) { return m[b] - m[a] || a.localeCompare(b, 'ko'); });
+  }
+  /* 설교에 어울리는 씨앗: 같은 본문 6 · 같은 책 3 · 같은 태그 2 · 글에 태그 1 → [{seed, score, why[], passage, used}] */
+  function suggestSeeds(db, p) {
+    var pr = refOf(p), ptags = p.tags.map(function (t) { return t.toLowerCase(); });
+    return db.seeds.map(function (s) {
+      var score = 0, why = [], passage = false, sr = seedRef(s);
+      if (pr && sr && pr.book.n === sr.book.n) {
+        if (pr.ch && sr.ch && B.overlaps(pr, sr)) { score += 6; why.push('같은 본문'); passage = true; }
+        else { score += 3; why.push('같은 책'); }
+      }
+      s.tags.forEach(function (t) { if (ptags.indexOf(t.toLowerCase()) >= 0) { score += 2; why.push('#' + t); } });
+      var low = s.text.toLowerCase();
+      ptags.forEach(function (t) { if (t.length >= 2 && low.indexOf(t) >= 0 && why.indexOf('#' + t) < 0) { score += 1; why.push('"' + t + '"'); } });
+      return { seed: s, score: score, why: why, passage: passage, used: s.usedIn.indexOf(p.id) >= 0 };
+    }).sort(function (a, b) { return (a.used - b.used) || (b.score - a.score) || String(b.seed.createdAt).localeCompare(String(a.seed.createdAt)); });
+  }
+  /* 설교 화면·홈에 띄울 것: 본문이 겹치고 아직 이 설교에 넣지 않은 씨앗 */
+  function matchingSeeds(db, p) { return suggestSeeds(db, p).filter(function (x) { return x.passage && !x.used; }).map(function (x) { return x.seed; }); }
+  /* 이번 주 다시 보기: 아직 쓰지 않았고 2주 넘게 보지 않은 씨앗(오래된 것부터) */
+  function seedsToRevisit(db, days, n) {
+    var t = todayISO();
+    days = days == null ? 14 : days;
+    return db.seeds.filter(function (s) { return !s.usedIn.length && daysBetween(String(s.seenAt || s.createdAt).slice(0, 10), t) >= days; })
+      .sort(function (a, b) { return String(a.seenAt || a.createdAt).localeCompare(String(b.seenAt || b.createdAt)); }).slice(0, n || 3);
+  }
+  /* 씨앗이 설교의 어디로 들어가나 */
+  function seedTarget(p, s) {
+    if (s.kind === 'illus') return { key: 'illustrations', label: '예화·적용', step: 'write' };
+    if (s.kind === 'question') return { key: 'questions', label: '주해 질문', step: 'text' };
+    var sr = seedRef(s), pr = refOf(p);
+    if (s.kind === 'passage' && !(sr && pr && B.overlaps(sr, pr) && sr.book.n === pr.book.n)) return { key: 'crossRefs', label: '교차 구절', step: 'trad' };
+    var pts = p.sermon.points, i = 0;
+    for (; i < pts.length; i++) if (!str(pts[i].text).trim()) break;
+    if (!pts.length) i = 0; else if (i >= pts.length) i = pts.length - 1;
+    return { key: 'point', index: i, label: '대지 ' + (i + 1) + ' 원고', step: 'write' };
+  }
+  function addPara(a, b) { a = str(a).replace(/\s+$/, ''); return a ? a + '\n\n' + b : b; }
+  function useSeed(db, p, seedId) {
+    var s = byId(db.seeds, seedId); if (!s || !p) return null;
+    var tg = seedTarget(p, s), t = now().toISOString();
+    if (tg.key === 'illustrations') p.sermon.illustrations = addPara(p.sermon.illustrations, s.text);
+    else if (tg.key === 'questions') p.passage.questions.push(question({ q: s.text }));
+    else if (tg.key === 'crossRefs') p.crossRefs.push(crossRef({ ref: s.ref, note: s.text }));
+    else {
+      if (!p.sermon.points.length) p.sermon.points.push(point({}));
+      var pt = p.sermon.points[tg.index];
+      pt.text = addPara(pt.text, s.text);
+    }
+    if (s.usedIn.indexOf(p.id) < 0) s.usedIn.push(p.id);
+    s.seenAt = s.updatedAt = t; p.updatedAt = t;
+    return tg;
+  }
+
+  /* ---------------------------------------------------------------- 2.3 전한 곳 */
+  function normPlace(s) { return str(s).replace(/\s+/g, '').toLowerCase(); }
+  function deliveriesOf(p) { return p.deliveries.slice().sort(function (a, b) { return a.date.localeCompare(b.date); }); }
+  /* 실제 걸린 시간: 처음 전한 기록의 분 */
+  function actualMinutes(p) { var d = deliveriesOf(p).filter(function (x) { return x.minutes; })[0]; return d ? d.minutes : 0; }
+  function addDelivery(p, d) { var x = delivery(d, p); p.deliveries.push(x); return x; }
+  /* 강단 모드에서 잰 시간 남기기: 그날 기록이 있으면 채우고, 없으면 새로 */
+  function recordMinutes(p, minutes, day) {
+    day = day || todayISO();
+    if (day < p.date) day = p.date;
+    var d = p.deliveries.filter(function (x) { return x.date === day; })[0];
+    if (!d) d = addDelivery(p, { date: day });
+    d.minutes = Math.max(0, Math.min(180, Math.round(minutes) || 0));
+    return d;
+  }
+  /* 같은 곳에서 이 설교(또는 같은 본문 설교)를 전한 적이 있나 → [{project, delivery, same}] (최근 것부터) */
+  function placeWarnings(db, p, place, exceptId) {
+    var key = normPlace(place), r = refOf(p), out = [];
+    if (!key) return out;
+    db.projects.forEach(function (x) {
+      if (x.received) return;
+      var same = x.id === p.id;
+      if (!same && !(r && x.scripture && B.overlaps(r, refOf(x)))) return;
+      x.deliveries.forEach(function (d) { if (d.id !== exceptId && normPlace(d.place) === key) out.push({ project: x, delivery: d, same: same }); });
+    });
+    return out.sort(function (a, b) { return b.delivery.date.localeCompare(a.delivery.date); });
+  }
+  function placeWarningText(w) {
+    return w.same ? '이 곳에서 ' + w.delivery.date + '에 이미 전한 설교입니다'
+      : '이 곳에서 ' + w.delivery.date + '에 같은 본문으로 "' + (w.project.title || w.project.scripture) + '"을(를) 전했습니다';
+  }
+  /* 서재: 전한 곳 목록 [{place, count, sermons, last}] */
+  function placeStats(db) {
+    var m = {};
+    db.projects.forEach(function (p) {
+      if (p.received) return;
+      p.deliveries.forEach(function (d) {
+        if (!d.place) return;
+        var k = normPlace(d.place), x = m[k] = m[k] || { place: d.place, count: 0, ids: {}, last: '' };
+        x.count++; x.ids[p.id] = 1; if (d.date > x.last) { x.last = d.date; x.place = d.place; }
+      });
+    });
+    return Object.keys(m).map(function (k) { var x = m[k]; return { place: x.place, count: x.count, sermons: Object.keys(x.ids).length, last: x.last }; })
+      .sort(function (a, b) { return b.count - a.count || b.last.localeCompare(a.last); });
+  }
+  function knownPlaces(db) { return placeStats(db).map(function (x) { return x.place; }); }
+
+  /* ---------------------------------------------------------------- 2.3 설교 틀 */
+  var TEMPLATES = [
+    { v: 'blank', label: '빈 설교', hint: '대지 셋, 비어 있음', minutes: 0, points: ['', '', ''] },
+    { v: 'three', label: '3대지', hint: '본문 · 뜻 · 삶', minutes: 0, points: ['첫째 — 본문이 말하는 것', '둘째 — 그 뜻이 오늘 우리에게', '셋째 — 이번 주 살아낼 것'],
+      ph: { intro: '회중의 삶에서 본문으로 들어가는 길', conclusion: '세 대지를 한 문장으로 묶어 들고 가게 하기' } },
+    { v: 'expo', label: '강해(본문 따라)', hint: '본문 단락 차례로', minutes: 30, points: ['첫 단락 — 본문 풀이', '둘째 단락 — 본문 풀이', '셋째 단락 — 본문 풀이', '오늘 우리에게'],
+      ph: { intro: '본문의 배경과 앞뒤 흐름', conclusion: '본문 전체가 말하는 한 가지' } },
+    { v: 'story', label: '이야기(내러티브)', hint: '갈등 → 반전 → 복음', minutes: 25, points: ['갈등 — 평온이 깨지는 자리', '깊어짐 — 왜 그런가', '반전 — 복음의 실마리', '새 길 — 이제 무엇이 달라지나'],
+      ph: { intro: '회중이 함께 느끼는 긴장으로 시작', conclusion: '이야기 속에서 들려온 복음을 한 번 더' } },
+    { v: 'funeral', label: '장례 예배', hint: '기억 · 위로 · 소망', minutes: 15, type: '장례 예배', points: ['고인의 삶을 기억함', '말씀이 주는 위로', '부활의 소망'],
+      ph: { intro: '유가족을 위로하는 첫마디', illustrations: '고인과 함께한 짧은 기억(가족과 미리 확인)', conclusion: '소망의 말씀과 축복' } },
+    { v: 'wedding', label: '결혼 예배', hint: '부르심 · 사랑 · 가정', minutes: 15, type: '결혼 예배', points: ['하나님이 짝지어 주심', '서로 사랑하고 섬김', '함께 세워 가는 믿음의 가정'],
+      ph: { intro: '두 사람과 두 가정을 향한 축하', conclusion: '신랑·신부에게 주는 한 문장과 축복' } },
+    { v: 'visit', label: '심방·병원', hint: '짧은 말씀과 기도', minutes: 5, type: '병원·요양원 예배', points: ['말씀 한 구절과 그 뜻', '위로와 기도'],
+      ph: { intro: '안부와 함께 읽을 말씀', conclusion: '함께 드릴 기도' } },
+    { v: 'dawn', label: '새벽 짧은 설교', hint: '한 구절 묵상', minutes: 10, type: '새벽기도', points: ['오늘의 한 구절', '하루를 여는 적용'],
+      ph: { intro: '본문 한 구절 읽기', conclusion: '기도로 이어 갈 한 문장' } }
+  ];
+  function templateOf(v) { for (var i = 0; i < TEMPLATES.length; i++) if (TEMPLATES[i].v === v) return TEMPLATES[i]; return null; }
+  /* 틀에 따른 대지 안내. 강해는 본문 절 범위를 셋으로 나눔(창 22:1-14 → 1-5 · 6-10 · 11-14) */
+  function templatePoints(v, scripture) {
+    var t = templateOf(v) || TEMPLATES[0], hints = t.points.slice();
+    if (t.v === 'expo') {
+      var r = B.parseRef(scripture);
+      if (r && r.ch && r.v1 && r.v2 && !r.ch2 && r.v2 - r.v1 + 1 >= 3) {
+        var n = r.v2 - r.v1 + 1, size = Math.ceil(n / 3), a = r.v1;
+        for (var i = 0; i < 3 && a <= r.v2; i++) {
+          var b = i === 2 ? r.v2 : Math.min(r.v2, a + size - 1);
+          hints[i] = r.ch + ':' + a + (b > a ? '-' + b : '') + ' — 본문 풀이'; a = b + 1;
+        }
+      }
+    }
+    return hints;
+  }
+  function applyTemplate(p, v) {
+    var t = templateOf(v); if (!t) return p;
+    p.template = t.v === 'blank' ? '' : t.v;
+    p.sermon.points = templatePoints(t.v, p.scripture).map(function (h) { return point(h ? { hint: h } : {}); });
+    if (t.minutes) p.targetMinutes = t.minutes;
+    return p;
+  }
+
   Object.assign(SB, {
+    SEED_KINDS: SEED_KINDS, seedKindLabel: seedKindLabel, seed: seed, makeSeed: makeSeed, seedRef: seedRef, filterSeeds: filterSeeds, seedBooks: seedBooks, seedTags: seedTags,
+    suggestSeeds: suggestSeeds, matchingSeeds: matchingSeeds, seedsToRevisit: seedsToRevisit, seedTarget: seedTarget, useSeed: useSeed,
+    delivery: delivery, normPlace: normPlace, deliveriesOf: deliveriesOf, actualMinutes: actualMinutes, addDelivery: addDelivery, recordMinutes: recordMinutes,
+    placeWarnings: placeWarnings, placeWarningText: placeWarningText, placeStats: placeStats, knownPlaces: knownPlaces,
+    TEMPLATES: TEMPLATES, templateOf: templateOf, templatePoints: templatePoints, applyTemplate: applyTemplate,
     PLAN_FORMAT: PLAN_FORMAT, isPlanPack: isPlanPack, planPack: planPack, planWindow: planWindow, mergePlans: mergePlans,
     CPM_DEFAULT: CPM_DEFAULT, CPM_MIN: CPM_MIN, CPM_MAX: CPM_MAX, WORSHIP_TYPES: WORSHIP_TYPES, TRADITION_TYPES: TRADITION_TYPES, STATUS: STATUS,
     WORD_PALETTE: WORD_PALETTE, CALIBRATION: CALIBRATION, WD: WD,

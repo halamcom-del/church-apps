@@ -1,15 +1,15 @@
 /* =========================================================================
-   절기 설교 플래너 1.0 — app (상태 · 라우터 · 이벤트 · 시트 · 파일 · PWA)
+   절기 설교 플래너 1.1 — app (상태 · 라우터 · 이벤트 · 시트 · 파일 · PWA)
    ========================================================================= */
 (function (root) {
   'use strict';
   var LP = root.LP, R = LP.Reports, esc = LP.esc, I = LP.icon, V = LP.Views;
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var APP_COLOR = { band: '#34508F', tint: '#9DB0E0', soft: '#E6EBF6' };
 
   var App = LP.App = {
     VERSION: VERSION, db: LP.emptyDB(), season: null, seasonFixed: false, installPrompt: null,
-    ui: { list: { q: '', type: '', status: '', series: '', past: false }, exp: 'quarter', year: 0, back: '#/plans', installDismissed: false },
+    ui: { list: { q: '', type: '', status: '', series: '', past: false }, exp: 'quarter', ordWeeks: 4, ordType: '주일예배', year: 0, back: '#/plans', installDismissed: false },
     route: { name: 'home', id: '' }
   };
   var $ = function (s, el) { return (el || document).querySelector(s); };
@@ -261,6 +261,52 @@
       function (f) { s.name = (f.name || '').trim() || s.name; s.color = f.color || s.color; s.note = f.note || ''; save(); refresh(); });
   }
 
+  /* ---------------------------------------------------------------- 연속 강해 나누기 (1.1) */
+  function expoSheet() {
+    var db = App.db, start = LP.nextSundayISO(LP.addDays(LP.todayISO(), 1)), def = '마가복음', b = LP.bibleBook(def);
+    function books(ot) { return LP.BIBLE.filter(function (x) { return x.ot === ot; }).map(function (x) { return '<option' + (x.name === def ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join(''); }
+    openSheet('연속 강해 나누기', '<div id="expo"><p class="confirm-text">성경 한 권을 장별로 나누어 이어지는 설교 자리를 만듭니다. 아래 미리보기를 보고 만드세요.</p>' +
+      '<div class="row2">' + V.field('성경', '<select class="select" name="book" id="expo-book"><optgroup label="구약">' + books(true) + '</optgroup><optgroup label="신약">' + books(false) + '</optgroup></select>') +
+      '<div class="field"><span>장 범위</span><div class="expo-range"><input class="input" type="number" inputmode="numeric" name="from" id="expo-from" min="1" max="' + b.chapters + '" value="1" aria-label="시작 장"><span>–</span>' +
+      '<input class="input" type="number" inputmode="numeric" name="to" id="expo-to" min="1" max="' + b.chapters + '" value="' + b.chapters + '" aria-label="끝 장"></div></div></div>' +
+      '<div class="row2">' + V.field('첫 날', '<input class="input" type="date" name="start" value="' + start + '">') +
+      V.field('예배', '<select class="select" name="type">' + LP.allTypes(db).map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</select>') + '</div>' +
+      '<div class="row2">' + V.field('설교 한 편에', '<select class="select" name="per"><option value="1" selected>1장씩</option><option value="2">2장씩</option><option value="3">3장씩</option><option value="custom">편수를 직접 정하기</option></select>') +
+      V.field('모두 몇 편', '<input class="input" type="number" inputmode="numeric" name="total" min="1" max="' + LP.MAX_SPLIT + '" placeholder="직접 정할 때" id="expo-total" disabled>') + '</div>' +
+      V.field('시리즈 이름 <em>(선택)</em>', '<input class="input" name="name" placeholder="비워 두면 &quot;마가복음 강해&quot;">') +
+      '<label class="check-row"><input type="checkbox" name="skipFeasts" value="1" checked><span>절기 주일 건너뛰기 <small class="hint">성탄절·종려주일·부활절·성령강림절, 한국 교회 기념 주일</small></span></label>' +
+      '<label class="check-row"><input type="checkbox" name="skipExisting" value="1" checked><span>이미 같은 예배 계획이 있는 날 건너뛰기</span></label>' +
+      '<div id="expo-preview" class="expo-preview" aria-live="polite"></div></div>',
+      function (f) {
+        var o = expoOpts(f), split = LP.splitBook(db, o);
+        if (split.error) { toast(split.error); return false; }
+        if (!split.items.length) { toast('만들 설교가 없습니다'); return false; }
+        var res = LP.makeExpository(db, o, split), snap = snapshot();
+        db.series.push(res.series); db.plans = db.plans.concat(res.plans); flush();
+        toast(res.series.name + ' · ' + res.plans.length + '편을 만들었습니다', '되돌리기', function () { restoreSnap(snap); });
+        setTimeout(function () { go('#/series/' + res.series.id); }, 20);
+      }, { ok: '미리보기대로 만들기' });
+    expoPreview();
+  }
+  function expoOpts(f) {
+    return { book: f.book, from: f.from, to: f.to, start: f.start, worshipType: f.type, per: f.per === 'custom' ? 1 : Number(f.per) || 1,
+      total: f.per === 'custom' ? Number(f.total) || 0 : 0, skipFeasts: !!(f.skipFeasts && f.skipFeasts.length), skipExisting: !!(f.skipExisting && f.skipExisting.length), name: f.name };
+  }
+  function expoPreview() {
+    var box = $('#expo-preview'), form = $('#sheet form'); if (!box || !form) return;
+    var f = formData(form), tot = $('#expo-total');
+    if (tot) tot.disabled = f.per !== 'custom';
+    var res = LP.splitBook(App.db, expoOpts(f));
+    if (res.error) { box.innerHTML = '<p class="hint">' + esc(res.error) + '</p>'; return; }
+    var rows = res.items.map(function (x) { return { date: x.date, html: '<b>' + esc(x.scripture) + '</b>' }; })
+      .concat(res.skipped.map(function (x) { return { date: x.date, skip: 1, html: '<s>건너뜀</s> ' + esc(x.reason) }; }))
+      .sort(function (a, b) { return a.date.localeCompare(b.date); });
+    var last = res.items.length ? res.items[res.items.length - 1].date : '';
+    box.innerHTML = '<p class="expo-sum"><b>' + res.items.length + '편</b>' + (last ? ' · ' + esc(LP.fmtShort(res.items[0].date)) + ' – ' + esc(LP.fmtShort(last)) : '') + (res.skipped.length ? ' · 건너뛴 날 ' + res.skipped.length + '번' : '') + '</p>' +
+      (res.capped ? '<p class="hint warn-text">한 번에 ' + LP.MAX_SPLIT + '편까지 만듭니다. 나머지는 이어서 다시 나누세요.</p>' : '') +
+      '<ol class="expo-list">' + rows.map(function (r) { var d = LP.parseISO(r.date); return '<li' + (r.skip ? ' class="skip"' : '') + '><span>' + LP.fmtShort(r.date) + ' ' + LP.WD[d.getDay()] + '</span>' + r.html + '</li>'; }).join('') + '</ol>';
+  }
+
   /* ---------------------------------------------------------------- 편집 도우미 */
   function curP(id) { return LP.byId(App.db.plans, id); }
   function touch(p) { p.updatedAt = LP.now().toISOString(); }
@@ -309,7 +355,7 @@
       }
       case 'plan-del': if (p) { deleteWithUndo('계획을 지웠습니다', function () { db.plans.splice(db.plans.indexOf(p), 1); }); go(App.ui.back || '#/plans'); } break;
       case 'plan-dup': if (p) {
-        var c = LP.plan(JSON.parse(JSON.stringify(p))); c.id = LP.uid('pl'); c.date = LP.addDays(p.date, 7); c.status = 'idea'; c.checks = LP.plan({}).checks; c.sermonRef = ''; c.title = p.seriesId ? '' : p.title;
+        var c = LP.plan(JSON.parse(JSON.stringify(p))); c.id = LP.uid('pl'); c.date = LP.addDays(p.date, 7); c.status = 'idea'; c.checks = LP.plan({}).checks; c.sermonRef = ''; c.title = p.seriesId ? '' : p.title; c.order = LP.copyOrder(p.order);
         db.plans.push(c); flush(); go('#/p/' + c.id); toast(LP.fmtShort(c.date) + '로 복제했습니다');
       } break;
       case 'plan-share': if (p) shareText(p.title || '설교 안내', R.shareText(db, [p], '설교 안내')); break;
@@ -318,6 +364,24 @@
       case 'send-file': sendTo(sendPlans(), 'file'); break;
       case 'take-mailbox': { var box = root.Family && Family.peek('planner'); if (box) { Family.clear('planner'); takePack(box); } break; }
       case 'series-plan': seriesPlanSheet(); break;
+      case 'expo-plan': expoSheet(); break;
+      case 'ord-template': if (p) { p.order = LP.fromTemplate(v, p); touch(p); flush(); refresh(); toast('순서를 만들었습니다. 번호와 맡은 분을 적으세요'); } break;
+      case 'ord-copy': if (p) {
+        var src = LP.lastOrderPlan(db, p); if (!src) break;
+        p.order = LP.copyOrder(src.order); if (!p.leader) p.leader = src.leader; touch(p); flush(); refresh();
+        toast(LP.fmtShort(src.date) + ' 순서를 복사했습니다. 찬송 번호는 새로 적으세요');
+      } break;
+      case 'ord-add': if (p) { p.order.push(LP.orderItem({ kind: 'other' })); touch(p); save(); refresh(); } break;
+      case 'ord-up': case 'ord-down': if (p) {
+        var oi = ordIndex(p, b), to = act === 'ord-up' ? oi - 1 : oi + 1;
+        if (oi >= 0 && to >= 0 && to < p.order.length) { var mv = p.order.splice(oi, 1)[0]; p.order.splice(to, 0, mv); touch(p); save(); refresh(); }
+      } break;
+      case 'ord-del': if (p) { var di = ordIndex(p, b); if (di >= 0) deleteWithUndo('순서 하나를 뺐습니다', function () { p.order.splice(di, 1); touch(p); }); refresh(); } break;
+      case 'ord-clear': if (p && p.order.length) { deleteWithUndo('예배 순서를 비웠습니다', function () { p.order = []; touch(p); }); refresh(); } break;
+      case 'ord-weeks': App.ui.ordWeeks = Number(v) || 4; refresh(); break;
+      case 'ord-print': printHtml(R.orderPrintHtml(db, V.orderPlans(db), V.orderTitle())); break;
+      case 'ord-share': shareText(V.orderTitle(), R.orderShareText(db, V.orderPlans(db), V.orderTitle())); break;
+      case 'prep-pace': s.prepPace = v === 'early' ? 'early' : 'normal'; save(); refresh(); break;
       case 'series-edit': { var se = LP.byId(db.series, id); if (se) seriesEditSheet(se); break; }
       case 'series-del': {
         var sd = LP.byId(db.series, id); if (!sd) break;
@@ -367,16 +431,25 @@
     var parts = el.getAttribute('data-bind').split('.'), kind = parts[0], key = parts[1], id = el.getAttribute('data-id');
     var val = el.value, db = App.db, obj = null, p = null;
     if (kind === 'settings') obj = db.settings;
+    else if (kind === 'o') {
+      p = curP(id); if (!p) return;
+      var oid = el.getAttribute('data-oid'); obj = p.order.filter(function (x) { return x.id === oid; })[0]; if (!obj) return;
+      if (key === 'num') { var dg = val.replace(/\D/g, '').slice(0, 4); if (dg !== val) el.value = dg; val = dg; }
+      if (key === 'kind' && !LP.orderKind(val)) return;
+      touch(p); obj[key] = val; save(); return;
+    }
     else { p = curP(id); if (!p) return; obj = p; touch(p); }
     if (kind === 'p' && key === 'date' && !LP.isISO(val)) return;
     obj[key] = val;
     save();
     if (p && key === 'title') { var h = $('.bar-band h1'); if (h) h.textContent = p.title || '제목 미정'; }
   }
+  function ordIndex(p, b) { var oid = b.getAttribute('data-oid'); for (var i = 0; i < p.order.length; i++) if (p.order[i].id === oid) return i; return -1; }
   function keepFocus(id) { var n = $('#' + id); if (n) { var pos = n.value.length; n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }
   function onInput(e) {
     var el = e.target;
     if (el.id === 'list-q') { App.ui.list.q = el.value; refresh(); keepFocus('list-q'); return; }
+    if (el.closest('#expo')) { expoPreview(); return; }
     if (el.hasAttribute('data-bind') && el.tagName !== 'SELECT' && el.type !== 'date') applyBind(el);
   }
   function onChange(e) {
@@ -385,11 +458,16 @@
       var day = $('#new-day'); if (day && LP.isISO(el.value)) { var inf = LP.dayInfo(el.value, LP.modeOf(App.db)); day.textContent = LP.fmtDate(el.value) + ' · ' + V.dayLine(inf) + ' · ' + inf.cycleName; }
       return;
     }
+    if (el.closest('#expo')) {
+      if (el.id === 'expo-book') { var bk = LP.bibleBook(el.value), fr = $('#expo-from'), tt = $('#expo-to'); if (bk) { fr.max = tt.max = bk.chapters; fr.value = 1; tt.value = bk.chapters; } }
+      expoPreview(); return;
+    }
     if (el.closest('#sheet')) return;
     if (el.hasAttribute('data-bind')) {
       applyBind(el);
       var b = el.getAttribute('data-bind');
-      if (b === 'p.date' || b === 'p.seriesId' || b === 'p.worshipType' || b === 'p.scripture') refresh();
+      if (b === 'p.date' || b === 'p.seriesId' || b === 'p.worshipType' || b === 'p.scripture' || b === 'o.kind') refresh();
+      else if (b === 'o.num') { var wp = curP(el.getAttribute('data-id')), wb = $('.ord-warn-box'); if (wp && wb) wb.innerHTML = V.orderWarn(wp); }
       return;
     }
     var act = el.getAttribute('data-act-change');
@@ -399,6 +477,8 @@
       case 'list-type': App.ui.list.type = el.value; refresh(); break;
       case 'list-series': App.ui.list.series = el.value; refresh(); break;
       case 'check': if (p) { p.checks[el.getAttribute('data-v')] = el.checked; touch(p); save(); refresh(); } break;
+      case 'prep-done': if (p) { if (el.checked) LP.setStatus(p, 'done'); else p.status = 'draft'; touch(p); save(); refresh(); } break;
+      case 'ord-type': App.ui.ordType = el.value; refresh(); break;
       case 'restore': case 'import': { var files = Array.prototype.slice.call(el.files); el.value = ''; if (files.length) handleFiles(files); break; }
     }
   }

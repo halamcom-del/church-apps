@@ -1,6 +1,6 @@
 /* =========================================================================
-   찬양 콘티 2.0 — music (순수 로직: DOM 없음, Node 테스트 가능)
-   키·코드 파싱, 이조, 카포 추천, ChordPro/2줄 파서, 송폼, 내슈빌 숫자, 길이 추정.
+   찬양 콘티 2.3 — music (순수 로직: DOM 없음, Node 테스트 가능)
+   키·코드 파싱, 이조, 카포 추천, ChordPro/2줄 파서, 송폼, 내슈빌 숫자·도레미, 키 흐름(5도권), 길이 추정.
    1.0(index.html)에서 검증된 함수를 그대로 옮기고 다듬었습니다.
    ========================================================================= */
 (function (root) {
@@ -125,6 +125,58 @@
     }
     return out;
   }
+  /* 2.3 도레미(이동도): 키의 으뜸음을 도로 읽음. 단조는 숫자와 같이 나란한조 기준(라m = 단조 으뜸).
+     예) G키 D7 → 솔7, D/F# → 솔/시, Cmaj7 → 파maj7, F → 시♭ · Em키 Em → 라m */
+  var DOREMI = { 0: '도', 1: '도♯', 2: '레', 3: '미♭', 4: '미', 5: '파', 6: '파♯', 7: '솔', 8: '라♭', 9: '라', 10: '시♭', 11: '시' };
+  function degreeOf(letter, acc, tonic) { return ((pcOfName(letter, acc) - tonic) % 12 + 12) % 12; }
+  function chordToDoremi(chord, key) {
+    var t = normName(chord), kp = parseKey(key), p = parseChord(t);
+    if (!kp || !p) return t;
+    if (p.nc) return 'N.C.';
+    var tonic = kp.minor ? (kp.pc + 3) % 12 : kp.pc;
+    var out = DOREMI[degreeOf(p.letter, p.acc, tonic)] + p.suffix;
+    if (p.bass) {
+      var bm = /^([A-G])([#b]?)$/.exec(p.bass);
+      if (bm) out += '/' + DOREMI[degreeOf(bm[1], bm[2], tonic)];
+    }
+    return out;
+  }
+  /* 코드 표기: mode '' 기본(코드 이름) · 'num' 숫자 · 'doremi' 도레미. key는 화면에 보이는 키 */
+  var CHORD_MODES = [{ v: '', label: '기본' }, { v: 'num', label: '숫자' }, { v: 'doremi', label: '도레미' }];
+  function chordDisplay(chord, key, mode) {
+    if (mode === 'num' && key) return chordToNumber(chord, key);
+    if (mode === 'doremi' && key) return chordToDoremi(chord, key);
+    return normName(chord);
+  }
+
+  /* 2.3 흐름: 5도권 거리(0~6). 단조는 나란한조 장조 자리로 봄(Em = G). */
+  function fifthsPos(key) { var p = parseKey(key); if (!p) return -1; var pc = p.minor ? (p.pc + 3) % 12 : p.pc; return (pc * 7) % 12; }
+  function fifthsDistance(a, b) {
+    var x = fifthsPos(a), y = fifthsPos(b);
+    if (x < 0 || y < 0) return 0;
+    var d = Math.abs(x - y);
+    return Math.min(d, 12 - d);
+  }
+  /* 두 키 사이 넘어가기: semis(-6..+6), fifths, level 'same'|'ok'|'down'|'jump'|'far'
+     규칙: 반음·온음 올림은 자연스러운 전조(ok). 내려가면 down, +5 이상은 jump,
+     그 밖에 5도권 3칸 이상 떨어지면 far(멀리 떨어진 키). */
+  function keyMove(from, to) {
+    var semis = keyDiff(from, to), fifths = fifthsDistance(from, to), level = 'ok';
+    if (pcOf(from) < 0 || pcOf(to) < 0) return { semis: 0, fifths: 0, level: 'ok' };
+    if (normKeyName(from) === normKeyName(to)) level = 'same';
+    else if (semis < 0) level = 'down';
+    else if (semis >= 5) level = 'jump';
+    else if (fifths >= 3 && semis !== 1 && semis !== 2) level = 'far';
+    return { semis: semis, fifths: fifths, level: level, far: fifths >= 3 && semis !== 1 && semis !== 2 && semis !== 0 };
+  }
+  /* 연결 코드: 다음 곡 키의 딸림7(V7). 단조도 V7 (Em → B7) */
+  function dominantOf(key) {
+    var p = parseKey(key);
+    if (!p) return '';
+    var pc = (p.pc + 7) % 12;
+    return keyName(pc, preferFlat(key)) + '7';
+  }
+
   function isChordLine(line) {
     var t = String(line || '').trim();
     if (!t || /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(t) || /^\{[^}]*\}$/.test(t)) return false;
@@ -412,6 +464,8 @@
     clamp: clamp, arr: arr, normName: normName, parseKey: parseKey, pcOf: pcOf, isMinorKey: isMinorKey, keyName: keyName,
     preferFlat: preferFlat, normKeyName: normKeyName, keyDiff: keyDiff, rawDiff: rawDiff, transposeKey: transposeKey, diffLabel: diffLabel,
     parseChord: parseChord, isChordToken: isChordToken, transposeChord: transposeChord, chordToNumber: chordToNumber,
+    chordToDoremi: chordToDoremi, chordDisplay: chordDisplay, CHORD_MODES: CHORD_MODES,
+    fifthsDistance: fifthsDistance, keyMove: keyMove, dominantOf: dominantOf,
     isChordLine: isChordLine, chordColumns: chordColumns,
     normSectionLabel: normSectionLabel, sectionTitle: sectionTitle, parseForm: parseForm, formToString: formToString,
     parseChart: parseChart, chartHasContent: chartHasContent, chartChords: chartChords, chartToChordPro: chartToChordPro,

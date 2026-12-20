@@ -1,5 +1,5 @@
 /* =========================================================================
-   절기 설교 플래너 1.0 — reports (옵시디언 마크다운 · 단톡 문구 · 캘린더 · A4 인쇄)
+   절기 설교 플래너 1.1 — reports (옵시디언 마크다운 · 단톡 문구 · 캘린더 · A4 인쇄 · 예배 순서 예정표)
    내부 메모(연구 메모·찬양 메모)는 단톡 문구에 넣지 않습니다.
    ========================================================================= */
 (function (root) {
@@ -82,7 +82,36 @@
       '<table class="plan-table"><thead><tr><th>날짜</th><th>교회력</th><th>예배</th><th>제목 · 핵심</th><th>본문</th><th>시리즈</th><th>준비</th></tr></thead><tbody>' + rows + '</tbody></table>';
   }
 
+  /* ---------------------------------------------------------- 예배 순서 예정표 (1.1)
+     이름·찬송 번호·본문·제목만. 메모·찬양 메모·가사는 넣지 않습니다. */
+  function hymnList(a) { return a.length ? a.join(' · ') + '장' : ''; }
+  function orderShareText(db, plans, heading) {
+    var L = [(db.settings.church ? db.settings.church + ' · ' : '') + (heading || '예배 순서 예정표'), ''];
+    plans.forEach(function (p) {
+      var d = LP.parseISO(p.date), o = LP.orderSummary(p);
+      L.push('▶ ' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + LP.WD[d.getDay()] + ') ' + p.worshipType + ' — ' + dayName(db, p));
+      var who = [o.leader ? '사회 ' + o.leader : '', o.prayer ? '대표기도 ' + o.prayer : '', o.offering ? '봉헌기도 ' + o.offering : '', o.choir ? '찬양 ' + o.choir : ''].filter(Boolean);
+      if (who.length) L.push('   ' + who.join(' · '));
+      var num = [o.hymns.length ? '찬송 ' + hymnList(o.hymns) : '', o.responsive.length ? '교독문 ' + o.responsive.join(' · ') + '번' : ''].filter(Boolean);
+      if (num.length) L.push('   ' + num.join(' · '));
+      L.push('   설교: ' + (p.title || '제목은 곧 알려 드립니다') + (p.scripture ? ' · ' + p.scripture : '') + (p.preacher ? ' · ' + p.preacher : ''));
+    });
+    L.push('', '맡으신 분들께 감사드립니다. 바뀐 것이 있으면 알려 주세요.');
+    return L.join('\n');
+  }
+  function orderPrintHtml(db, plans, title) {
+    var rows = plans.map(function (p) {
+      var inf = LP.dayInfo(p.date, LP.modeOf(db)), o = LP.orderSummary(p);
+      return '<tr><td><b class="nw">' + esc(LP.fmtShort(p.date)) + ' (' + LP.WD[LP.parseISO(p.date).getDay()] + ')</b><br><span class="lc" style="background:' + inf.colorHex + '"></span><small>' + esc(dayName(db, p)) + '</small></td>' +
+        '<td>' + esc(o.leader) + '</td><td>' + esc(o.prayer) + '</td><td>' + esc(o.offering) + '</td>' +
+        '<td class="nw">' + esc(hymnList(o.hymns)) + (o.responsive.length ? '<br><small>교독문 ' + esc(o.responsive.join(' · ')) + '번</small>' : '') + '</td>' +
+        '<td>' + esc(p.scripture) + '</td><td><b>' + esc(p.title || '(제목 미정)') + '</b>' + (p.preacher ? '<br><small>' + esc(p.preacher) + '</small>' : '') + '</td></tr>';
+    }).join('');
+    return '<h1>' + esc(title || '예배 순서 예정표') + '</h1><p class="pmeta">' + esc([db.settings.church, plans.length + '번', '출력 ' + LP.fmtDate(LP.todayISO())].filter(Boolean).join(' · ')) + '</p>' +
+      '<table class="plan-table order-table"><thead><tr><th>날짜 · 절기</th><th>사회</th><th>대표기도</th><th>봉헌기도</th><th>찬송</th><th>본문</th><th>설교 제목</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
   function filename(base, ext) { return String(base).replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) + '.' + ext; }
 
-  LP.Reports = { markdown: markdown, shareText: shareText, ics: ics, printHtml: printHtml, filename: filename, dayName: dayName };
+  LP.Reports = { markdown: markdown, shareText: shareText, ics: ics, printHtml: printHtml, filename: filename, dayName: dayName, orderShareText: orderShareText, orderPrintHtml: orderPrintHtml };
 })(typeof window !== 'undefined' ? window : globalThis);

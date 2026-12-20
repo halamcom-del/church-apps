@@ -1,5 +1,5 @@
 /* =========================================================================
-   찬양 콘티 2.1 — core (순수 로직: DOM 없음, Node 테스트 가능)
+   찬양 콘티 2.3 — core (순수 로직: DOM 없음, Node 테스트 가능)
    스키마 v2 · 1.0 이전 · 곡 정보 계산 · 부른 이력 · 추천 · 흐름 점검 · 사용 보고
    ========================================================================= */
 (function (root) {
@@ -27,6 +27,10 @@
   };
   var AV_COLORS = ['#B9473A', '#B07A12', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A', '#5C6B2E', '#A0465E'];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
+  /* 2.3 곡 사이 넘어가기(전환) 종류 */
+  var TRANS_KINDS = [{ v: 'direct', label: '바로 연결' }, { v: 'pad', label: '패드' }, { v: 'pray', label: '기도' }, { v: 'word', label: '말씀' }];
+  var TRANS_LABEL = { direct: '바로 연결', pad: '패드', pray: '기도', word: '말씀' };
+  var TEMPO_JUMP = 40;   /* BPM이 이보다 크게 바뀌면 알림 */
   var DEFAULT_TEAM_MSG = '{이름}님, {날짜} {예배}에 {파트} 섬겨 주셔서 감사합니다.\n곡: {곡}\n{메모}\n콘티와 코드·가사는 아래 주소에서 볼 수 있어요.\n{주소}';
 
   /* --------------------------------------------------------------- utils */
@@ -101,7 +105,7 @@
       settings: {
         team: '', church: '', theme: 'auto', fontScale: 1, seasonMode: 'creation',
         me: { name: '', instrument: '' },
-        view: { chords: true, shape: false, numbers: false, size: 1, twoCol: true },
+        view: { chords: true, shape: false, chordMode: '', size: 1, twoCol: true },
         perSlide: 2, slideTitles: true, ccliLicense: '', lastBackupAt: '', onboarded: false,
         teamMsg: DEFAULT_TEAM_MSG
       },
@@ -137,8 +141,21 @@
       id: str(it.id) || uid('it'), songId: str(it.songId),
       key: it.key && M.parseKey(it.key) ? M.normKeyName(it.key) : '',
       capo: capo, form: str(it.form), note: str(it.note), leader: str(it.leader),
-      bpm: parseInt(it.bpm, 10) || 0, time: str(it.time)
+      bpm: parseInt(it.bpm, 10) || 0, time: str(it.time),
+      trans: normalizeTrans(it.trans),
+      scroll: Math.round(M.clamp(parseFloat(it.scroll) || 0, 0, 3) * 100) / 100
     };
+  }
+  /* 2.3 전환: 이 곡으로 들어올 때(앞 곡 → 이 곡). { kind: ''|direct|pad|pray|word, text } */
+  function normalizeTrans(t) {
+    if (!t || typeof t !== 'object') return { kind: '', text: '' };
+    return { kind: TRANS_LABEL[t.kind] ? t.kind : '', text: str(t.text).slice(0, 200) };
+  }
+  function hasTrans(it) { return !!(it && it.trans && (it.trans.kind || str(it.trans.text).trim())); }
+  /* "패드 · 건반으로 잇기" (종류와 메모를 한 줄로) */
+  function transText(it) {
+    if (!hasTrans(it)) return '';
+    return [TRANS_LABEL[it.trans.kind] || '', str(it.trans.text).trim()].filter(Boolean).join(' · ');
   }
   function normalizeSet(s) {
     if (!s || typeof s !== 'object') return null;
@@ -170,7 +187,9 @@
     if (['creation', 'general', 'fixed'].indexOf(s.seasonMode) >= 0) st.seasonMode = s.seasonMode;
     if (s.me) { st.me.name = str(s.me.name); st.me.instrument = str(s.me.instrument); }
     if (s.view) {
-      ['chords', 'shape', 'numbers', 'twoCol'].forEach(function (k) { if (typeof s.view[k] === 'boolean') st.view[k] = s.view[k]; });
+      ['chords', 'shape', 'twoCol'].forEach(function (k) { if (typeof s.view[k] === 'boolean') st.view[k] = s.view[k]; });
+      if (['', 'num', 'doremi'].indexOf(s.view.chordMode) >= 0) st.view.chordMode = s.view.chordMode;
+      else if (s.view.numbers === true) st.view.chordMode = 'num';   /* 2.2 이전: 숫자 켜기/끄기 */
       if ([0.85, 1, 1.2, 1.45, 1.75].indexOf(Number(s.view.size)) >= 0) st.view.size = Number(s.view.size);
     }
     if (s.perSlide) st.perSlide = M.clamp(parseInt(s.perSlide, 10) || 2, 1, 6);
@@ -307,7 +326,7 @@
   /* --------------------------------------------------------------- 흐름 점검 */
   function flowCheck(db, set) {
     var infos = set.items.map(function (it) { return itemInfo(db, it, {}); });
-    var warn = [], total = 0, seenSong = {}, newCount = 0;
+    var warn = [], total = 0, seenSong = {}, newCount = 0, moves = [null];
     infos.forEach(function (inf, i) {
       var it = set.items[i], no = (i + 1) + '번';
       total += inf.seconds;
@@ -322,14 +341,27 @@
       var recent = songUses(db, it.songId, { exceptSet: set.id, until: addDays(set.date, -1), since: addDays(set.date, -8) })[0];
       if (recent && inf.song.id) warn.push({ level: 'new', itemId: it.id, text: '"' + inf.song.title + '"' + josa(inf.song.title, '은', '는').slice(inf.song.title.length) + ' 지난 ' + fmtShort(recent.date) + ' ' + recent.set.name + '에서도 불렀습니다' });
       if (i > 0) {
-        var prev = infos[i - 1], d = M.keyDiff(prev.target, inf.target);
-        if (d < 0) warn.push({ level: 'new', itemId: it.id, text: i + '→' + (i + 1) + '번 키가 내려갑니다 (' + prev.target + '→' + inf.target + '). 간주나 기도로 쉬어 가면 자연스럽습니다' });
-        else if (d >= 5) warn.push({ level: 'new', itemId: it.id, text: i + '→' + (i + 1) + '번 키가 크게 올라갑니다 (' + prev.target + '→' + inf.target + ', +' + d + '). 전조 간주를 준비하세요' });
+        var prev = infos[i - 1], d = M.keyDiff(prev.target, inf.target), mv = move(prev, inf, it), noted = hasTrans(it);
+        moves.push(mv);
+        if (d < 0) warn.push({ level: 'new', itemId: it.id, kind: 'key', text: i + '→' + (i + 1) + '번 키가 내려갑니다 (' + prev.target + '→' + inf.target + '). 간주나 기도로 쉬어 가면 자연스럽습니다' + (mv.far ? ' · 5도권에서도 먼 키입니다' : '') });
+        else if (d >= 5) warn.push({ level: 'new', itemId: it.id, kind: 'key', text: i + '→' + (i + 1) + '번 키가 크게 올라갑니다 (' + prev.target + '→' + inf.target + ', +' + d + '). 전조 간주를 준비하세요' });
+        else if (mv.level === 'far' && !noted) warn.push({ level: 'new', itemId: it.id, kind: 'far', text: i + '→' + (i + 1) + '번은 멀리 떨어진 키로 넘어갑니다 (' + prev.target + '→' + inf.target + '). 연결 코드 ' + mv.connect + '나 패드로 이어 보세요' });
+        if (mv.tempoJump && !noted) warn.push({ level: 'new', itemId: it.id, kind: 'tempo', text: i + '→' + (i + 1) + '번 빠르기가 크게 바뀝니다 (' + prev.bpm + '→' + inf.bpm + ' BPM). 전환 메모(패드·기도 등)를 적어 두세요' });
         if (i > 1 && infos[i - 2].target === prev.target && prev.target === inf.target) warn.push({ level: 'new', itemId: it.id, text: (i - 1) + '~' + (i + 1) + '번이 모두 ' + inf.target + ' 키입니다. 한 키가 길게 이어지면 지루해질 수 있어요' });
       }
     });
     if (newCount >= 2) warn.unshift({ level: 'due', kind: 'newsongs', text: '처음 부르는 곡이 ' + newCount + '곡입니다. 회중이 따라 부르기 쉽게 한 예배에 한 곡 정도가 좋습니다' });
-    return { infos: infos, warnings: warn, seconds: total, newCount: newCount };
+    return { infos: infos, warnings: warn, seconds: total, newCount: newCount, moves: moves };
+  }
+  /* 2.3 곡 사이 넘어가기 정보: 키 이동·빠르기 변화·연결 코드·전환 메모 */
+  function move(prev, inf, it) {
+    var km = M.keyMove(prev.target, inf.target);
+    var delta = prev.bpm && inf.bpm ? inf.bpm - prev.bpm : 0;
+    return {
+      itemId: it.id, from: prev.target, to: inf.target, semis: km.semis, fifths: km.fifths, level: km.level, far: km.far,
+      bpmFrom: prev.bpm || 0, bpmTo: inf.bpm || 0, bpmDelta: delta, tempoJump: Math.abs(delta) > TEMPO_JUMP,
+      connect: M.dominantOf(inf.target), trans: it.trans || { kind: '', text: '' }, note: transText(it)
+    };
   }
 
   /* --------------------------------------------------------------- 2.1 예배 준비 · 팀 문자 */
@@ -447,6 +479,6 @@
     emptyDB: emptyDB, normalize: normalize, normalizeSong: normalizeSong, normalizeSet: normalizeSet, normalizeItem: normalizeItem, normalizePerson: normalizePerson,
     setsDesc: setsDesc, upcomingSets: upcomingSets, pastSets: pastSets, nextSet: nextSet, songsSorted: songsSorted, searchSongs: searchSongs, allTags: allTags,
     itemInfo: itemInfo, legend: legend, songUses: songUses, songStats: songStats, seasonKeywords: seasonKeywords, suggest: suggest,
-    flowCheck: flowCheck, usage: usage, DEFAULT_TEAM_MSG: DEFAULT_TEAM_MSG, servers: servers, readiness: readiness, teamMessage: teamMessage, lastServed: lastServed, keyStats: keyStats, rememberKey: rememberKey, keyFor: keyFor, newSet: newSet, duplicateSet: duplicateSet
+    flowCheck: flowCheck, usage: usage, TRANS_KINDS: TRANS_KINDS, TRANS_LABEL: TRANS_LABEL, TEMPO_JUMP: TEMPO_JUMP, normalizeTrans: normalizeTrans, hasTrans: hasTrans, transText: transText, DEFAULT_TEAM_MSG: DEFAULT_TEAM_MSG, servers: servers, readiness: readiness, teamMessage: teamMessage, lastServed: lastServed, keyStats: keyStats, rememberKey: rememberKey, keyFor: keyFor, newSet: newSet, duplicateSet: duplicateSet
   });
 })(typeof window !== 'undefined' ? window : globalThis);

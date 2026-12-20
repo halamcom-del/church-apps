@@ -53,6 +53,8 @@
 }
 
 :root[data-theme="dark"] {
+  /* 절기 연한 바탕: 앱이 낮 화면 값(연한 색)을 style로 넣어도 어두운 화면에서는 어둡게 */
+  --season-soft: color-mix(in srgb, var(--season) 30%, #1C1C24) !important;
   --ground: #121218;
   --surface: #1C1C24;
   --surface-2: #23232D;

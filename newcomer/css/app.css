@@ -471,3 +471,42 @@ button.link .i { vertical-align: -2px; }
   .ad-dot { width: 26px; height: 26px; }
   .att-day small { font-size: 10px; }
 }
+
+/* =========================================================================
+   2.3 — 연락 기록·첫 주 계획 · 다시 알려 주기 · 가족 · 정착률
+   ========================================================================= */
+.field[hidden], .fam-rows[hidden], .fam-new[hidden], .fam-link[hidden] { display: none; }
+.timeline time small { display: block; font-weight: 600; font-size: 11px; }
+.miss-text { font-style: normal; font-size: var(--t-xs); font-weight: 650; color: var(--ink-3); margin-left: 4px; }
+.plan .edu-row .meta { line-height: 1.45; }
+.plan .check input:disabled { cursor: default; }
+.plan .check input:disabled + span { opacity: .85; }
+.care-row .end .snz-btn { width: 40px; height: 40px; color: var(--ink-3); }
+.care-row .end .snz-btn:hover { color: var(--season); background: var(--surface-2); }
+.snooze-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s4); background: var(--surface-2); }
+.snooze-card.back { background: var(--st-due-bg); }
+.snooze-card .nc-ico { color: var(--ink-3); }
+.snooze-card.back .nc-ico { color: var(--st-due); }
+.snooze-card .nc-text b { font-size: var(--t-md); }
+.snz-acts { display: flex; gap: var(--s2); flex: 0 0 auto; }
+.fam-rows { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3); border-radius: var(--r-md); background: var(--surface-2); }
+.fam-row { display: flex; flex-direction: column; gap: var(--s2); }
+.fam-row + .fam-row { padding-top: var(--s3); border-top: 1px dashed var(--line-strong); }
+.fam-rows > .btn { align-self: flex-start; }
+.fam-new, .fam-link { display: flex; flex-direction: column; gap: var(--s3); }
+.who-other { margin-top: 6px; }
+.desk-fam { border-radius: var(--r-md); background: var(--surface-2); padding: 0 var(--s4); }
+.desk-fam summary { display: flex; align-items: center; gap: var(--s2); min-height: 56px; font-size: var(--t-md); font-weight: 700; cursor: pointer; list-style: none; }
+.desk-fam summary::-webkit-details-marker { display: none; }
+.desk-fam summary .i:last-child { margin-left: auto; }
+.desk-fam[open] { padding-bottom: var(--s4); }
+.desk-fam .fam-row { margin-top: var(--s3); }
+.desk-fam .select { min-height: 56px; font-size: var(--t-md); }
+.hbars.rate li, .hbars li:has(i.rate) { grid-template-columns: 5.5em minmax(0, 1fr) 8.5em; }
+.hb-track i.young { min-width: 0; width: 0 !important; }
+.hbars + .hint, .pad > .hint:first-child { margin: 0 0 var(--s3); }
+.pad > .hint:last-child { margin: var(--s3) 0 0; }
+@media print {
+  .print-root table.settle { width: auto; min-width: 60%; }
+  .print-root table.settle td:not(:first-child), .print-root table.settle th:not(:first-child) { text-align: right; }
+}

@@ -1,5 +1,5 @@
 /* =========================================================================
-   절기 설교 플래너 1.0 — core (순수 로직: DOM 없음, Node 테스트 가능)
+   절기 설교 플래너 1.1 — core (순수 로직: DOM 없음, Node 테스트 가능)
    스키마 v2 · 초안(v1) 이전 · 날마다 교회력 정보 · 설교 계획 · 시리즈 · 다른 앱과 주고받기
    ========================================================================= */
 (function (root) {
@@ -20,6 +20,21 @@
     { k: 'manuscript', label: '원고 탈고' },
     { k: 'music', label: '찬양팀에 알림' },
     { k: 'bulletin', label: '주보·자막 마감' }
+  ];
+  /* 1.1 예배 순서: 순서 종류. num = 찬송가 장·교독문 번호(숫자만, 가사는 넣지 않음) */
+  var ORDER_KINDS = [
+    { k: 'call', label: '예배로 부름' }, { k: 'hymn', label: '찬송', num: '장' }, { k: 'responsive', label: '교독문', num: '번' },
+    { k: 'prayer', label: '기도' }, { k: 'reading', label: '성경 봉독' }, { k: 'choir', label: '찬양' }, { k: 'sermon', label: '설교' },
+    { k: 'offering', label: '봉헌' }, { k: 'notice', label: '광고' }, { k: 'benediction', label: '축도' }, { k: 'other', label: '기타' }
+  ];
+  /* 1.1 거꾸로 세는 준비 일정: 설교일 며칠 전까지(기본 / 여유 있게). k = 준비 체크, rehearsal = 단계 '완료' */
+  var PREP_STEPS = [
+    { k: 'text', label: '본문 확정', normal: 6, early: 9 },
+    { k: 'study', label: '주해 마침', normal: 4, early: 6 },
+    { k: 'music', label: '찬양팀에 알림', normal: 3, early: 5 },
+    { k: 'manuscript', label: '원고 탈고', normal: 2, early: 3 },
+    { k: 'bulletin', label: '주보·자막 마감', normal: 2, early: 3 },
+    { k: 'rehearsal', label: '리허설 · 준비 마침', normal: 1, early: 2 }
   ];
   var SERIES_COLORS = ['#34508F', '#6D3FB0', '#2E7D4F', '#B3261E', '#A0670F', '#1F6F78', '#8A3F7A', '#5A6270'];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
@@ -76,11 +91,23 @@
   function emptyDB() {
     return {
       app: 'sermon-planner', version: 2, updatedAt: '',
-      settings: { church: '', preacher: '', theme: 'auto', fontScale: 1, seasonMode: 'creation', types: [], lastBackupAt: '', onboarded: false, lastSentAt: '' },
+      settings: { church: '', preacher: '', theme: 'auto', fontScale: 1, seasonMode: 'creation', types: [], lastBackupAt: '', onboarded: false, lastSentAt: '', prepPace: 'normal' },
       plans: [], series: []
     };
   }
   function checks(raw) { var o = {}; CHECKS.forEach(function (c) { o[c.k] = !!(raw && raw[c.k]); }); return o; }
+  function orderKind(k) { for (var i = 0; i < ORDER_KINDS.length; i++) if (ORDER_KINDS[i].k === k) return ORDER_KINDS[i]; return null; }
+  function orderItem(raw) {
+    raw = raw || {};
+    var k = orderKind(raw.kind) ? raw.kind : 'other';
+    return { id: str(raw.id) || uid('oi'), kind: k, num: str(raw.num).replace(/\D/g, '').slice(0, 4), text: str(raw.text).slice(0, 80), person: str(raw.person).slice(0, 40) };
+  }
+  function order(raw) {
+    var ids = {};
+    return (Array.isArray(raw) ? raw : []).filter(function (x) { return x && typeof x === 'object'; }).slice(0, 40).map(function (x) {
+      var o = orderItem(x); if (ids[o.id]) o.id = uid('oi'); ids[o.id] = 1; return o;
+    });
+  }
   function plan(raw) {
     raw = raw || {};
     var t = now().toISOString();
@@ -94,6 +121,7 @@
       bigIdea: str(raw.bigIdea), notes: str(raw.notes), music: str(raw.music),
       checks: checks(raw.checks),
       sermonRef: str(raw.sermonRef),
+      leader: str(raw.leader).slice(0, 40), order: order(raw.order),
       createdAt: str(raw.createdAt) || t, updatedAt: str(raw.updatedAt) || t
     };
   }
@@ -130,6 +158,7 @@
     if (['creation', 'general', 'fixed'].indexOf(s.seasonMode) >= 0) st.seasonMode = s.seasonMode;
     st.types = (Array.isArray(s.types) ? s.types : []).map(function (x) { return str(x).trim(); }).filter(function (x, i, a) { return x && WORSHIP_TYPES.indexOf(x) < 0 && a.indexOf(x) === i; });
     st.onboarded = !!s.onboarded;
+    st.prepPace = s.prepPace === 'early' ? 'early' : 'normal';
     var sIds = {};
     (Array.isArray(raw.series) ? raw.series : []).forEach(function (x) { var n = series(x); if (sIds[n.id]) n.id = uid('se'); sIds[n.id] = 1; d.series.push(n); });
     var pIds = {};
@@ -192,13 +221,29 @@
   function plansOn(db, iso) { return db.plans.filter(function (p) { return p.date === iso; }).sort(byDate); }
   function plansBetween(db, a, b) { return db.plans.filter(function (p) { return p.date >= a && p.date <= b; }).sort(byDate); }
   function progress(p) { var n = 0; CHECKS.forEach(function (c) { if (p.checks[c.k]) n++; }); return { done: n, total: CHECKS.length }; }
-  /* 날이 가까운데 준비가 늦은 계획 */
-  function lateness(p) {
+  /* 거꾸로 세는 준비 일정: 단계마다 마감일·했는지·늦었는지 */
+  function prepSchedule(p, pace) {
+    var t = todayISO(), early = pace === 'early';
+    return PREP_STEPS.map(function (s) {
+      var off = early ? s.early : s.normal, due = addDays(p.date, -off);
+      var done = s.k === 'rehearsal' ? p.status === 'done' : !!p.checks[s.k];
+      var live = p.date >= t && !done;
+      return { k: s.k, label: s.label, offset: off, due: due, done: done, overdue: live && due < t, today: live && due === t };
+    }).sort(function (a, b) { return a.due.localeCompare(b.due); });
+  }
+  function shortMD(iso) { var d = parseISO(iso); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; }
+  /* 날이 가까운데 준비가 늦은 계획 — 거꾸로 세는 일정과 같은 기준. 돌려주는 모양 {level, text} */
+  function lateness(p, pace) {
     var d = daysBetween(todayISO(), p.date);
     if (d < 0 || p.status === 'done') return null;
-    if (d <= 3 && !p.checks.manuscript) return { level: 'urgent', text: dday(p.date) + ' · 원고가 아직입니다' };
-    if (d <= 7 && statusIdx(p.status) < 2) return { level: 'urgent', text: dday(p.date) + ' · 아직 ' + statusLabel(p.status) + ' 단계' };
-    if (d <= 14 && p.status === 'idea') return { level: 'due', text: dday(p.date) + ' · 본문을 정할 때' };
+    var sch = prepSchedule(p, pace);
+    var over = sch.filter(function (s) { return s.overdue; });
+    if (over.length) {
+      var hard = d <= 3 || over.some(function (s) { return s.k === 'manuscript' || s.k === 'rehearsal'; });
+      return { level: hard ? 'urgent' : 'due', text: dday(p.date) + ' · ' + over[0].label + (over.length > 1 ? ' 외 ' + (over.length - 1) + '가지' : '') + ' 늦음 · ' + shortMD(over[0].due) + '까지였음' };
+    }
+    var now0 = sch.filter(function (s) { return s.today; })[0];
+    if (now0) return { level: 'due', text: dday(p.date) + ' · 오늘까지 ' + now0.label };
     if (d <= 14 && !p.scripture.trim()) return { level: 'due', text: dday(p.date) + ' · 본문이 비어 있음' };
     return null;
   }
@@ -313,6 +358,7 @@
   }
 
   Object.assign(LP, {
+    ORDER_KINDS: ORDER_KINDS, PREP_STEPS: PREP_STEPS, orderKind: orderKind, orderItem: orderItem, normOrder: order, prepSchedule: prepSchedule,
     WORSHIP_TYPES: WORSHIP_TYPES, STATUS: STATUS, CHECKS: CHECKS, SERIES_COLORS: SERIES_COLORS, WD: WD, FORMAT: FORMAT,
     now: now, setNow: setNow, esc: esc, uid: uid, isoOf: isoOf, todayISO: todayISO, parseISO: parseISO, isISO: isISO, fmtDate: fmtDate, fmtMD: fmtMD, fmtShort: fmtShort,
     addDays: addDays, daysBetween: daysBetween, daysAgo: daysAgo, nextSundayISO: nextSundayISO, relDay: relDay, dday: dday, byId: byId, str: str, byDate: byDate,

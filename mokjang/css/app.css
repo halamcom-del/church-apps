@@ -341,3 +341,14 @@ button.link { display: inline-flex; align-items: center; gap: 4px; border: 0; ba
 .bulk-list .av { width: 36px; height: 36px; font-size: var(--t-sm); }
 .bulk-list li.sent .title { color: var(--ink-3); }
 .bulk-list li.sent .btn { color: var(--st-ok); border-color: color-mix(in srgb, var(--st-ok) 40%, transparent); }
+
+/* 2.3 민감 표시 · 특별한 날 · VIP */
+.rows .prayer-row { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.lock-tag { display: inline-flex; align-items: center; gap: 2px; }
+.tag.lock-tag svg.i.sm { width: 13px; height: 13px; }
+.sens-row b .i { vertical-align: -2px; }
+.quick.vip-quick { display: flex; }
+.quick.vip-quick > * { flex: 1; }
+.rows .vip-row { padding-left: 0; }
+.rows .vip-row .care-main { min-height: 60px; }
+.care-row .end .btn.sm { white-space: nowrap; }

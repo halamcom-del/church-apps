@@ -1,10 +1,11 @@
 /* =========================================================================
-   새가족 돌봄 2.0 — reports (순수 로직: 문자열 만들기)
+   새가족 돌봄 2.3 — reports (순수 로직: 문자열 만들기)
    민감정보 등급
    - 단톡방 안내: 이름·단계·바나바·목장·심방 날짜/유형만. 연락처·병원·건강·기도제목·메모 없음
    - 바나바 카드: 위 + 연락처·방문 동기·자녀 부서. 기도제목·메모·건강 없음
    - 목장으로 보내기: 1호 목장 수첩용. 기도제목·사역 메모·병원 정보 없음
    - 주간 보고서: 기도제목·병원 정보는 "넣기"를 고를 때만
+   - 정착률 표(등록 달별·방문 경로별): 숫자만. 이름 없음
    ========================================================================= */
 (function (root) {
   'use strict';
@@ -26,11 +27,17 @@
     range = range || NC.rangeOf('all');
     var t = NC.todayISO(), st = NC.computeStats(db, range), alerts = NC.computeAlerts(db);
     var L = ['---', 'title: "새가족·심방 현황 ' + t + '"', 'date: ' + t, 'created: ' + NC.now().toISOString(), 'tags: [새가족, 심방, 정착]',
-      'church: "' + churchOf(db).replace(/"/g, "'") + '"', 'period: "' + range.label + '"', 'source: 새가족 돌봄 2.0', '---', '',
+      'church: "' + churchOf(db).replace(/"/g, "'") + '"', 'period: "' + range.label + '"', 'source: 새가족 돌봄 2.3', '---', '',
       '# 새가족·심방 현황 (' + t + ')', '', '[[새가족사역]] · [[심방일지]] · [[목장 수첩]]', '',
       '## 정착 흐름 (' + range.label + ' 등록 ' + st.registered + '명)', '', '| 단계 | 도달 | 머무는 중 | 비율 | 이어짐 |', '|---|---:|---:|---:|---:|'];
     st.funnel.forEach(function (f) { L.push('| ' + f.label + ' | ' + f.reached + ' | ' + f.current + ' | ' + f.pct + '% | ' + f.conv + '% |'); });
     L.push('');
+    var co = NC.cohortSettlement(db);
+    if (co.length) {
+      L.push('## 등록 달별 정착률 (석 달 안)', '', '| 등록 달 | 등록 | 석 달 안 정착 | 비율 |', '|---|---:|---:|---:|');
+      co.forEach(function (r) { L.push('| ' + r.label + ' | ' + r.total + ' | ' + (r.mature ? r.settled : '-') + ' | ' + (r.mature ? r.rate + '%' : '아직 이름') + ' |'); });
+      L.push('');
+    }
     var bad = alerts.filter(function (a) { return a.sev !== 'info'; });
     if (bad.length) {
       L.push('> [!warning] 놓치지 말 분 ' + bad.length + '건');
@@ -48,7 +55,9 @@
     list.forEach(function (n) {
       var warn = NC.alertsFor(alerts, n.id).some(function (a) { return a.sev !== 'info'; });
       L.push('### ' + n.name + ' · ' + NC.stageOf(n.stage).label + (warn ? ' ⚠️' : '') + (n.status === 'paused' ? ' (잠시 쉼)' : ''));
-      L.push('- 등록: ' + regDay(n) + (n.source ? ' · ' + n.source : '') + (n.faith ? ' · ' + n.faith : ''));
+      L.push('- 등록: ' + regDay(n) + (n.source ? ' · ' + n.source : '') + (n.referrer ? ' (인도: ' + n.referrer + ')' : '') + (n.faith ? ' · ' + n.faith : ''));
+      var fam = NC.familyOf(db, n);
+      if (fam.length) L.push('- 가족: ' + fam.map(function (m) { return m.name + (m.relation ? '(' + m.relation + ')' : ''); }).join(', '));
       if (n.whyCame) L.push('- 방문 동기: ' + n.whyCame);
       L.push('- 바나바: ' + (n.barnabas || '-') + ' · 목장: ' + (n.mokjang || '-'));
       L.push('- 교육: ' + NC.eduSchedule(db, n).map(function (e) { return e.week + '주차 ' + (e.done ? '✅' : '⬜'); }).join(' '));
@@ -68,7 +77,7 @@
       if (v.report) L.push('  - 나눈 이야기: ' + v.report);
       if (v.followUp) L.push('  - 이어서 할 일: ' + v.followUp);
     });
-    L.push('', '---', '_새가족 돌봄 2.0에서 만듦 · ' + stamp() + '_');
+    L.push('', '---', '_새가족 돌봄 2.3에서 만듦 · ' + stamp() + '_');
     return L.join('\n');
   }
 
@@ -107,13 +116,33 @@
       h.push('<h2>5. 바나바별</h2><table><thead><tr><th>바나바</th><th>맡은 분</th><th>연락 닿음</th><th>정착</th></tr></thead><tbody>' +
         st.byBarnabas.map(function (b) { return '<tr><td>' + esc(b.key) + '</td><td>' + b.total + '</td><td>' + b.contacted + '</td><td>' + b.settled + '</td></tr>'; }).join('') + '</tbody></table>');
     }
+    h.push(settleTablesHtml(db, '6. 정착률 — 등록하고 석 달 안에 정착한 비율'));
     if (priv) {
       var pr = [];
       reg.concat(db.newcomers.filter(function (n) { return reg.indexOf(n) < 0 && n.status === 'active' && n.stage !== 'settled'; })).forEach(function (n) { if (n.prayer) pr.push([n.name, n.prayer]); });
       done.concat(plan).forEach(function (v) { var p = v.recoveryPrayer || v.prayerRequest; if (p) pr.push([v.name, p]); });
-      h.push('<h2>6. 기도제목</h2>' + (pr.length ? '<ul>' + pr.map(function (x) { return '<li><b>' + esc(x[0]) + '</b> — ' + esc(x[1]) + '</li>'; }).join('') + '</ul>' : '<p class="muted">적은 기도제목이 없습니다.</p>'));
+      h.push('<h2>7. 기도제목</h2>' + (pr.length ? '<ul>' + pr.map(function (x) { return '<li><b>' + esc(x[0]) + '</b> — ' + esc(x[1]) + '</li>'; }).join('') + '</ul>' : '<p class="muted">적은 기도제목이 없습니다.</p>'));
     }
-    h.push('<footer class="rep-foot">새가족 돌봄 2.0 · ' + esc(stamp()) + (priv ? ' · 개인정보가 들어 있습니다. 보고 뒤 파기해 주세요.' : '') + '</footer></div>');
+    h.push('<footer class="rep-foot">새가족 돌봄 2.3 · ' + esc(stamp()) + (priv ? ' · 개인정보가 들어 있습니다. 보고 뒤 파기해 주세요.' : '') + '</footer></div>');
+    return h.join('');
+  }
+
+  /* 정착률 두 표 (숫자만, 이름 없음) — 보고서 인쇄에 들어감 */
+  function settleTablesHtml(db, title) {
+    var co = NC.cohortSettlement(db), bs = NC.settleBySource(db), h = [];
+    h.push('<h2>' + esc(title) + '</h2>');
+    if (!co.length && !bs.rows.length) { h.push('<p class="muted">최근 1년 안에 등록한 분이 없습니다.</p>'); return h.join(''); }
+    if (co.length) {
+      h.push('<table class="settle"><thead><tr><th>등록한 달</th><th>등록</th><th>석 달 안 정착</th><th>비율</th></tr></thead><tbody>' + co.map(function (r) {
+        return '<tr><td>' + esc(r.label) + '</td><td>' + r.total + '명</td><td>' + (r.mature ? r.settled + '명' : '-') + '</td><td>' + (r.mature ? '<b>' + r.rate + '%</b>' : '아직 이름') + '</td></tr>';
+      }).join('') + '</tbody></table>');
+    }
+    if (bs.rows.length) {
+      h.push('<table class="settle"><thead><tr><th>방문 경로</th><th>등록 (석 달 지남)</th><th>석 달 안 정착</th><th>비율</th></tr></thead><tbody>' + bs.rows.map(function (r) {
+        return '<tr><td>' + esc(r.key) + '</td><td>' + r.total + '명</td><td>' + r.settled + '명</td><td><b>' + r.rate + '%</b></td></tr>';
+      }).join('') + '</tbody></table>');
+    }
+    h.push('<p class="muted">석 달이 아직 안 된 달·분은 비율에서 뺐습니다' + (bs.young ? ' (석 달이 안 된 분 ' + bs.young + '명)' : '') + '. 연락이 끊긴 분도 등록 수에 들어갑니다.</p>');
     return h.join('');
   }
 
@@ -147,10 +176,12 @@
     var L = ['[' + churchOf(db) + ' 새가족 바나바 카드]', '',
       '■ ' + n.name + (n.birthYear ? ' (' + n.birthYear + '년생)' : ''),
       '· 연락처: ' + (n.phone || '-'),
-      '· 처음 오신 날: ' + NC.fmtMD(n.registeredAt) + (n.source ? ' · ' + n.source : '')];
+      '· 처음 오신 날: ' + NC.fmtMD(n.registeredAt) + (n.source ? ' · ' + n.source : '') + (n.referrer ? ' (인도: ' + n.referrer + ')' : '')];
     if (n.faith) L.push('· 신앙: ' + n.faith + (n.prevChurch ? ' (' + n.prevChurch + ')' : ''));
     if (n.whyCame) L.push('· 오시게 된 계기: ' + n.whyCame);
-    if (n.family) L.push('· 가족: ' + n.family);
+    var fam = NC.familyOf(db, n);
+    if (fam.length) L.push('· 함께 등록한 가족: ' + fam.map(function (m) { return m.name + (m.relation ? '(' + m.relation + ')' : ''); }).join(', '));
+    else if (n.family) L.push('· 가족: ' + n.family);
     if (n.area) L.push('· 사는 곳: ' + n.area);
     if (n.childrenDept.length) L.push('· 자녀: ' + n.childrenDept.map(NC.deptLabel).join(', '));
     L.push('', '■ 지금: ' + NC.stageOf(n.stage).label);
@@ -172,9 +203,11 @@
       members: list.map(function (n) {
         var eduAt = [];
         for (var w = 1; w <= 4; w++) if (n.education[w].done && n.education[w].at) eduAt.push(NC.dayOf(n.education[w].at));
+        var fam = NC.familyOf(db, n);
         var note = [n.whyCame ? '오시게 된 계기: ' + n.whyCame : '', n.faith ? '신앙: ' + n.faith : '', n.barnabas ? '바나바: ' + n.barnabas : '',
+          fam.length ? '가족: ' + fam.map(function (m) { return m.name + (m.relation ? '(' + m.relation + ')' : ''); }).join(', ') : '',
           n.childrenDept.length ? '자녀: ' + n.childrenDept.map(NC.deptLabel).join(', ') : '', n.area ? '사는 곳: ' + n.area : ''].filter(Boolean).join(' / ');
-        return {
+        var m = {
           name: n.name, phone: n.phone, role: '새가족', joined: NC.dayOf(n.registeredAt), family: n.family, note: note, groupName: n.mokjang,
           steps: {
             visit: NC.dayOf(n.registeredAt), call: n.firstContactAt ? NC.dayOf(n.firstContactAt) : '',
@@ -183,11 +216,16 @@
             settled: n.stage === 'settled' ? NC.dayOf(NC.settledAt(n)) || NC.todayISO() : ''
           }
         };
+        /* 2.3: 있으면 더하는 칸(받는 쪽은 몰라도 됨) */
+        if (n.familyId) { m.familyKey = n.familyId; m.relation = n.relation; }
+        if (n.birthYear) m.birthYear = n.birthYear;
+        return m;
       })
     };
   }
   function mokjangFileName(pkg) {
-    var who = pkg.members.length === 1 ? pkg.members[0].name : pkg.members.length + '명';
+    var fam = pkg.members.length > 1 && pkg.members[0].familyKey && pkg.members.every(function (m) { return m.familyKey === pkg.members[0].familyKey; });
+    var who = pkg.members.length === 1 ? pkg.members[0].name : fam ? pkg.members[0].name + '-가족' + pkg.members.length + '명' : pkg.members.length + '명';
     return safeName('목장으로-' + (pkg.groupName ? pkg.groupName + '-' : '') + who + '-' + NC.todayISO()) + '.mokjang.json';
   }
 
@@ -195,11 +233,12 @@
   function csvCell(v) { var s = String(v == null ? '' : v); return /[",\r\n]/.test(s) || /^[=+\-@]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
   function csv(rows) { return BOM + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n'); }
   function newcomerCSV(db, withPrivate) {
-    var head = ['이름', '연락처', '등록일', '경로', '방문 동기', '신앙', '단계', '상태', '바나바', '목장', '교육(주)', '첫 연락', '자녀 부서', '가족', '사는 곳'];
+    var head = ['이름', '연락처', '등록일', '경로', '방문 동기', '신앙', '단계', '상태', '바나바', '목장', '교육(주)', '첫 연락', '자녀 부서', '가족', '사는 곳', '인도한 분', '함께 등록한 가족', '관계', '연락 시도', '닿은 연락'];
     if (withPrivate) head.push('기도제목', '메모');
     return csv([head].concat(db.newcomers.map(function (n) {
       var r = [n.name, n.phone, regDay(n), n.source, n.whyCame, n.faith, NC.stageOf(n.stage).label, NC.statusOf(n.status).label, n.barnabas, n.mokjang,
-        NC.eduDone(n), n.firstContactAt ? NC.dayOf(n.firstContactAt) : '', n.childrenDept.map(NC.deptLabel).join(' '), n.family, n.area];
+        NC.eduDone(n), n.firstContactAt ? NC.dayOf(n.firstContactAt) : '', n.childrenDept.map(NC.deptLabel).join(' '), n.family, n.area, n.referrer,
+        NC.familyOf(db, n).map(function (m) { return m.name; }).join(' '), n.familyId ? n.relation : '', NC.attemptSummary(n).total, NC.attemptSummary(n).reached];
       if (withPrivate) r.push(n.prayer, n.notes);
       return r;
     })));
@@ -250,7 +289,7 @@
       (rows.length ? '<table><thead><tr><th>이름</th><th>병원</th><th>병동·호실</th><th>회복 기도제목</th><th>최근 심방</th></tr></thead><tbody>' + rows.map(function (v) {
         return '<tr><td><b>' + esc(v.name) + '</b></td><td>' + esc(v.hospitalName) + '</td><td>' + esc([v.ward, v.room].filter(Boolean).join(' ')) + '</td><td>' + esc(v.recoveryPrayer || v.prayerRequest) + '</td><td>' + esc(NC.fmtShort(v.completedDate || v.scheduledDate)) + (v.status === 'scheduled' ? ' 예정' : '') + '</td></tr>';
       }).join('') + '</tbody></table>' : '<p class="muted">최근 30일 안의 병원·요양원 심방이 없습니다.</p>') +
-      '<footer class="rep-foot">새가족 돌봄 2.0 · 건강 정보가 들어 있습니다. 예배 후 회수·파기해 주세요.</footer></div>';
+      '<footer class="rep-foot">새가족 돌봄 2.3 · 건강 정보가 들어 있습니다. 예배 후 회수·파기해 주세요.</footer></div>';
   }
 
   /* ---------------------------------------------------------- 백업 봉투 */
@@ -265,5 +304,5 @@
   NC.Reports = { markdown: markdown, weeklyReportHtml: weeklyReportHtml, groupChatText: groupChatText, barnabasCard: barnabasCard,
     mokjangPack: mokjangPack, mokjangFileName: mokjangFileName, MOKJANG_FORMAT: MOKJANG_FORMAT,
     newcomerCSV: newcomerCSV, visitCSV: visitCSV, csvCell: csvCell, ics: ics, careListHtml: careListHtml,
-    backupObj: backupObj, isBackup: isBackup, safeName: safeName, visitPlace: visitPlace };
+    backupObj: backupObj, isBackup: isBackup, safeName: safeName, visitPlace: visitPlace, settleTablesHtml: settleTablesHtml };
 })(typeof window !== 'undefined' ? window : globalThis);

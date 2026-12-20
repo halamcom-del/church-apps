@@ -1,10 +1,10 @@
-/* 절기 설교 플래너 1.0 — service worker (오프라인 우선)
+/* 절기 설교 플래너 1.1 — service worker (오프라인 우선)
    버전을 올리면 새 캐시를 받고, 앱이 "새 버전" 알림을 띄웁니다. */
-var VERSION = 'planner-1.0.0';
+var VERSION = 'planner-1.1.0';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css',
-  'js/liturgy.js', 'js/family.js', 'js/lectionary.js', 'js/core.js', 'js/icons.js', 'js/reports.js', 'js/store.js', 'js/sample.js', 'js/views.js', 'js/app.js',
+  'js/liturgy.js', 'js/family.js', 'js/lectionary.js', 'js/core.js', 'js/worship.js', 'js/icons.js', 'js/reports.js', 'js/store.js', 'js/sample.js', 'js/views.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
 ];
 

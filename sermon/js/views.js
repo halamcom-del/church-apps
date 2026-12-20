@@ -1,5 +1,5 @@
 /* =========================================================================
-   설교 워크벤치 2.1 — views (화면 HTML 문자열)
+   설교 워크벤치 2.3 — views (화면 HTML 문자열)
    모든 사용자 입력은 esc()를 거칩니다.
    data-act = 클릭 동작, data-act-change = 값 바뀜 동작, data-bind = 입력 즉시 저장
    ========================================================================= */
@@ -127,13 +127,14 @@
         (next.bigIdea ? '<p class="nc-idea">' + esc(next.bigIdea) + '</p>' : '') +
         '<div class="nc-progress"><div class="meter" role="img" aria-label="목표 시간 대비 원고 ' + pct + '%"><i style="width:' + pct + '%"></i></div>' +
         '<span>' + esc(st.totalText) + (st.target ? ' / ' + next.targetMinutes + '분' : '') + '</span></div>' +
-        nextStepBtn(next) +
+        nextStepBtn(next) + seedHint(next, 'nc-seed') +
         '<div class="nc-actions"><a class="btn primary" href="#/s/' + esc(next.id) + '">' + I('pen') + '이어서 준비</a>' +
         '<button class="btn" type="button" data-act="pulpit" data-id="' + esc(next.id) + '">' + I('play') + '강단 모드</button></div>' +
         '</section>');
     } else {
       if (!db.projects.length) out.push(empty('book', '아직 설교가 없습니다', '위의 "다음 설교 준비하기"로 본문부터 정하거나, 예시 설교로 둘러보세요.', '<button class="btn" type="button" data-act="load-sample">' + I('eye') + '예시 설교 넣기</button>'));
     }
+    out.push(seedBar());
     var due = SB.reflectionDue(db);
     if (due) out.push('<button class="notice reflect" type="button" data-act="open-step" data-id="' + esc(due.id) + '" data-v="share">' + I('pen') + '<span><b>' + esc(SB.fmtMD(due.date)) + ' 설교를 돌아보세요.</b> "' + esc(due.title || due.scripture) + '" 실제 걸린 시간과 한 줄 돌아보기를 남기면 다음 설교 준비에 도움이 됩니다.</span>' + I('right') + '</button>');
     var recv = db.projects.filter(function (p) { return p.received && SB.daysAgo(p.received.at.slice(0, 10)) <= 7; });
@@ -201,7 +202,8 @@
     var aside = app.wide && (step === 'write' || step === 'share' || step === 'words' || step === 'trad') ? '<aside class="ed-aside">' + passageAside(p) + '</aside>' : '';
     var nav = '<div class="step-nav">' + (step !== 'info' ? '<button class="btn ghost" type="button" data-act="step-move" data-v="-1">' + I('left') + STEPS[stepIndex(step) - 1].label + '</button>' : '<span></span>') +
       (step !== 'share' ? '<button class="btn ghost" type="button" data-act="step-move" data-v="1">' + STEPS[stepIndex(step) + 1].label + I('right') + '</button>' : '') + '</div>';
-    var actions = '<button class="icon-btn" type="button" data-act="pulpit" data-id="' + esc(p.id) + '" aria-label="강단 모드" title="강단 모드">' + I('play') + '</button>' +
+    var actions = '<button class="icon-btn" type="button" data-act="seed-pick" data-id="' + esc(p.id) + '" aria-label="씨앗 꺼내 쓰기" title="씨앗 꺼내 쓰기">' + I('spark') + '</button>' +
+      '<button class="icon-btn" type="button" data-act="pulpit" data-id="' + esc(p.id) + '" aria-label="강단 모드" title="강단 모드">' + I('play') + '</button>' +
       '<a class="icon-btn" href="#/export/' + esc(p.id) + '" aria-label="내보내기" title="내보내기">' + I('share') + '</a>';
     return band('bar', esc(p.title || '제목 없는 설교'), '#/sermons', '<span class="bar-actions">' + actions + '</span>') +
       '<div class="steptabs-wrap">' + tabs + '</div>' +
@@ -232,6 +234,7 @@
       field('설교 제목', input('p.title', p.id, p.title, '예: 모리아로 가는 길', null, ' autocomplete="off"')) +
       field('본문', input('p.scripture', p.id, p.scripture, '예: 창 22:1-14 · 시편 23편 · 요 3:16', null, ' autocomplete="off" list="dl-books"') + '<span class="ref-line" id="ref-line">' + refNote + '</span>') +
       (same.length ? '<div class="notice same-text">' + I('clock') + '<span>이 본문으로 ' + same.slice(0, 3).map(function (x) { return '<a href="#/s/' + esc(x.id) + '">' + esc(SB.fmtShort(x.date) + ' ' + (x.title || '')) + '</a>'; }).join(', ') + '에 설교했습니다.</span></div>' : '') +
+      seedHint(p, 'notice seed-note') +
       '<div class="row2">' + field('설교일', input('p.date', p.id, p.date, '', null, '', 'date')) +
       field('목표 시간', '<select class="select"' + attrs('p.targetMinutes', p.id) + '>' + [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60].map(function (m) { return '<option value="' + m + '"' + (m === p.targetMinutes ? ' selected' : '') + '>' + m + '분</option>'; }).join('') + '</select>') + '</div>' +
       '<p class="hint season-line">' + I('sun') + esc(SB.fmtDate(p.date)) + ' · 교회력 ' + esc(seasonLabel(p.date)) + '</p>' +
@@ -340,10 +343,10 @@
       '<p class="hint">세로 선은 권장 배분(서론 10% · 대지 70% · 예화 10% · 결론 10%)입니다. <button class="link" type="button" data-act="calibrate">내 말 속도 재기</button></p>';
   }
   function stepWrite(p) {
-    var s = p.sermon;
+    var s = p.sermon, tp = SB.templateOf(p.template), ph = (tp && tp.ph) || {};
     var pts = s.points.map(function (pt, i) {
       return '<article class="panel point" id="pt-' + esc(pt.id) + '"><div class="pt-head"><span class="pt-no">' + (i + 1) + '</span>' +
-        '<input class="input pt-title"' + attrs('pt.title', p.id, pt.id) + ' value="' + esc(pt.title) + '" placeholder="대지 ' + (i + 1) + ' 제목" aria-label="대지 ' + (i + 1) + ' 제목">' +
+        '<input class="input pt-title"' + attrs('pt.title', p.id, pt.id) + ' value="' + esc(pt.title) + '" placeholder="' + esc(pt.hint || '대지 ' + (i + 1) + ' 제목') + '" aria-label="대지 ' + (i + 1) + ' 제목">' +
         '</div>' +
         textarea('pt.text', p.id, pt.text, '대지 원고', 6, pt.id, 'manu') +
         '<div class="pt-foot"><label class="pt-note">' + I('note') + input('pt.note', p.id, pt.note, '강단 메모 (회중에게 읽지 않는 짧은 메모)', pt.id) + '</label>' +
@@ -353,11 +356,12 @@
     }).join('');
     return '<section class="panel stats" id="stats">' + statsHtml(p) + '</section>' +
       '<section class="panel review" id="review" aria-live="polite">' + reviewHtml(p) + '</section>' +
-      sectionHead('서론') + '<section class="panel">' + textarea('sm.intro', p.id, s.intro, '회중의 삶에서 본문으로 들어가는 길', 5, null, 'manu') + '</section>' +
+      seedLine(p) +
+      sectionHead('서론') + '<section class="panel">' + textarea('sm.intro', p.id, s.intro, ph.intro || '회중의 삶에서 본문으로 들어가는 길', 5, null, 'manu') + '</section>' +
       sectionHead('본론', '<span class="count">대지 ' + s.points.length + '개</span>') + pts +
       '<button class="btn block" type="button" data-act="point-add" data-id="' + esc(p.id) + '">' + I('plus') + '대지 더하기</button>' +
-      sectionHead('예화 · 적용') + '<section class="panel">' + textarea('sm.illustrations', p.id, s.illustrations, '이번 주 삶으로 가져갈 것', 4, null, 'manu') + '</section>' +
-      sectionHead('결론') + '<section class="panel">' + textarea('sm.conclusion', p.id, s.conclusion, '', 4, null, 'manu') + '</section>';
+      sectionHead('예화 · 적용') + '<section class="panel">' + textarea('sm.illustrations', p.id, s.illustrations, ph.illustrations || '이번 주 삶으로 가져갈 것', 4, null, 'manu') + '</section>' +
+      sectionHead('결론') + '<section class="panel">' + textarea('sm.conclusion', p.id, s.conclusion, ph.conclusion || '', 4, null, 'manu') + '</section>';
   }
 
   function stepShare(p) {
@@ -370,10 +374,65 @@
       '</section>' +
       sectionHead('설교 후 돌아보기', '<span class="count">' + I('lock') + ' 나만 봄</span>') +
       '<section class="panel form-panel">' +
-      (done ? '' : '<button class="btn primary block" type="button" data-act="mark-preached" data-id="' + esc(p.id) + '">' + I('check') + '설교를 마쳤어요</button>') +
-      '<div class="row2">' + field('실제 걸린 시간 (분)', input('after.minutes', p.id, p.after.minutes || '', '예: 24', null, ' inputmode="numeric"', 'number')) + field('장소·예배', input('after.place', p.id, p.after.place, '예: 본당 2부')) + '</div>' +
-      field('돌아보기', textarea('after.reflection', p.id, p.after.reflection, '회중의 반응, 다음에 고칠 점, 기억할 것', 3)) +
-      '<p class="hint">돌아보기는 설교 파일로 보낼 때 빠집니다.</p></section>';
+      (done && p.deliveries.length ? '' : '<button class="btn primary block" type="button" data-act="mark-preached" data-id="' + esc(p.id) + '">' + I('check') + '설교를 마쳤어요</button>') +
+      field('돌아보기', textarea('after.reflection', p.id, p.after.reflection, '회중의 반응, 다음에 고칠 점, 기억할 것', 3)) + '</section>' +
+      sectionHead('전한 곳', '<span class="count">' + (p.deliveries.length ? p.deliveries.length + '번' : '아직 없음') + '</span>') +
+      deliveriesHtml(p) +
+      '<button class="btn block" type="button" data-act="dv-add" data-id="' + esc(p.id) + '">' + I('plus') + (p.deliveries.length ? '다른 곳에서 또 전했어요' : '전한 곳 적기') + '</button>' +
+      '<p class="hint">' + I('lock') + ' 돌아보기와 전한 곳은 나만 봅니다. 설교 파일로 보낼 때 빠집니다.</p>';
+  }
+  /* 2.3 전한 곳: 기록마다 카드 하나. 같은 곳에서 전에 전했으면 알림 */
+  function placeOptions() { return '<datalist id="dl-places">' + SB.knownPlaces(A().db).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>'; }
+  function typeSelect(bind, id, cur, sub, name) {
+    var types = SB.allTypes(A().db); if (cur && types.indexOf(cur) < 0) types.push(cur);
+    return '<select class="select"' + (bind ? attrs(bind, id, sub) : ' name="' + name + '"') + ' aria-label="예배">' + types.map(function (t) { return '<option' + (t === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>';
+  }
+  function warnHtml(list) {
+    return list.length ? '<p class="dv-warn">' + I('alert', 'sm') + '<span>' + list.slice(0, 2).map(function (w) { return esc(SB.placeWarningText(w)); }).join('<br>') + '</span></p>' : '';
+  }
+  function deliveriesHtml(p) {
+    var db = A().db;
+    return SB.deliveriesOf(p).map(function (d, i) {
+      var warns = SB.placeWarnings(db, p, d.place, d.id).filter(function (w) { return w.delivery.date <= d.date; });
+      return '<article class="panel dv-card"><div class="dv-head"><b>' + (i + 1) + '</b><span>' + esc(SB.fmtDate(d.date)) + '</span>' +
+        '<button class="icon-btn" type="button" data-act="item-del" data-kind="deliveries" data-id="' + esc(p.id) + '" data-sub="' + esc(d.id) + '" aria-label="이 기록 지우기">' + I('trash') + '</button></div>' +
+        '<div class="row2">' + field('날짜', input('d.date', p.id, d.date, '', d.id, '', 'date')) + field('걸린 시간 (분)', input('d.minutes', p.id, d.minutes || '', '예: 24', d.id, ' inputmode="numeric"', 'number')) + '</div>' +
+        '<div class="row2">' + field('장소 (교회·기관)', input('d.place', p.id, d.place, '예: 예시교회 본당', d.id, ' list="dl-places" autocomplete="off"')) + field('예배', typeSelect('d.worshipType', p.id, d.worshipType, d.id)) + '</div>' +
+        warnHtml(warns) +
+        field('메모', input('d.note', p.id, d.note, '예: 2부 · 통역 있음 · 어르신이 많음', d.id)) + '</article>';
+    }).join('') + placeOptions();
+  }
+  /* 2.3 씨앗: 홈 막대, 설교 화면 알림, 고르기 목록 */
+  function seedBar() {
+    var db = A().db, n = db.seeds.length, rv = SB.seedsToRevisit(db).length;
+    return '<div class="seed-bar"><button class="btn primary seed-add" type="button" data-act="seed-add">' + I('plus') + '씨앗 적기</button>' +
+      '<a class="btn" href="#/seeds">' + I('inbox') + '<span>씨앗함 <b>' + n + '</b>' + (rv ? '<small> · 다시 볼 것 ' + rv + '</small>' : '') + '</span></a></div>';
+  }
+  function seedHint(p, cls) {
+    var m = SB.matchingSeeds(A().db, p);
+    if (!m.length) return '';
+    return '<button class="' + cls + '" type="button" data-act="seed-pick" data-id="' + esc(p.id) + '">' + I('spark') + '<span>이 본문에 맞는 씨앗 <b>' + m.length + '개</b>가 씨앗함에 있습니다 · 꺼내 쓰기</span>' + I('right', 'sm') + '</button>';
+  }
+  function seedLine(p) {
+    var n = SB.suggestSeeds(A().db, p).filter(function (x) { return x.score > 0 && !x.used; }).length;
+    return '<div class="seed-line"><button class="btn ghost" type="button" data-act="seed-pick" data-id="' + esc(p.id) + '">' + I('spark') + '씨앗함에서 꺼내 쓰기' + (n ? ' · 어울리는 씨앗 ' + n + '개' : '') + '</button></div>';
+  }
+  function kindTag(s) { return '<span class="tag sd-k k-' + esc(s.kind) + '">' + esc(SB.seedKindLabel(s.kind)) + '</span>'; }
+  function seedMeta(s) {
+    return [s.ref, s.tags.map(function (t) { return '#' + t; }).join(' '), SB.relDay(String(s.createdAt).slice(0, 10)), s.usedIn.length ? '설교 ' + s.usedIn.length + '편에 씀' : ''].filter(Boolean).join(' · ');
+  }
+  function seedPickList(p, q) {
+    var db = A().db, all = SB.suggestSeeds(db, p), toks = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (toks.length) { var ok = SB.filterSeeds(db.seeds, { q: q }); all = all.filter(function (x) { return ok.indexOf(x.seed) >= 0; }); }
+    function row(x) {
+      var tg = SB.seedTarget(p, x.seed);
+      return '<li class="sd-row">' + kindTag(x.seed) + '<div class="sd-body"><p>' + esc(x.seed.text) + '</p><small>' + esc([x.seed.ref].concat(x.why).filter(Boolean).join(' · ')) + '</small></div>' +
+        (x.used ? '<span class="tag ok">넣음</span>' : '<button class="btn sm" type="button" data-sheet-act="seed-into" data-id="' + esc(p.id) + '" data-v="' + esc(x.seed.id) + '" title="' + esc(tg.label) + '에 넣기">넣기<small>→ ' + esc(tg.label) + '</small></button>') + '</li>';
+    }
+    var top = all.filter(function (x) { return x.score > 0 && !x.used; }), rest = all.filter(function (x) { return top.indexOf(x) < 0; }).slice(0, 30);
+    if (!all.length) return '<p class="hint">' + (toks.length ? '찾는 씨앗이 없습니다.' : '씨앗함이 비어 있습니다. 떠오른 생각을 먼저 담아 두세요.') + '</p>';
+    return (top.length ? '<p class="label">이 설교에 어울리는 씨앗</p><ul class="sd-rows">' + top.map(row).join('') + '</ul>' : '') +
+      (rest.length ? '<p class="label">' + (top.length ? '다른 씨앗' : '최근 씨앗') + '</p><ul class="sd-rows">' + rest.map(row).join('') + '</ul>' : '');
   }
 
   /* ================================================================ 계획 */
@@ -427,11 +486,20 @@
       var d = th.avgDiff, ad = Math.abs(d);
       out.push(sectionHead('목표와 실제 시간', '<span class="count">최근 ' + th.count + '편</span>'));
       out.push('<section class="panel pad time-habit"><p class="th-big ' + (ad < 1 ? 'ok' : d > 0 ? 'over' : 'under') + '">' + (ad < 1 ? '목표 시간에 잘 맞춥니다' : '목표보다 평균 ' + ad + '분 ' + (d > 0 ? '길게' : '짧게') + ' 전했습니다') + '</p>' +
-        '<ul class="th-rows">' + th.rows.slice(0, 6).map(function (p) {
-          var x = p.after.minutes - p.targetMinutes;
-          return '<li><a href="#/s/' + esc(p.id) + '">' + esc(SB.fmtShort(p.date) + ' ' + (p.title || p.scripture)) + '</a><span>' + p.after.minutes + '분 / ' + p.targetMinutes + '분</span><b class="' + (x > 0 ? 'over' : x < 0 ? 'under' : 'ok') + '">' + (x > 0 ? '+' : '') + x + '</b></li>';
+        '<ul class="th-rows">' + th.rows.slice(0, 6).map(function (r) {
+          var x = r.diff, p = r.project;
+          return '<li><a href="#/s/' + esc(p.id) + '">' + esc(SB.fmtShort(r.date) + ' ' + (p.title || p.scripture) + (r.delivery.place ? ' · ' + r.delivery.place : '')) + '</a><span>' + r.minutes + '분 / ' + r.target + '분</span><b class="' + (x > 0 ? 'over' : x < 0 ? 'under' : 'ok') + '">' + (x > 0 ? '+' : '') + x + '</b></li>';
         }).join('') + '</ul>' +
         (d >= 2 ? '<p class="hint">원고를 목표보다 약 ' + Math.round(d) + '분 짧게(분당 ' + cpm() + '자 기준 ' + SB.fmtNum(Math.round(d * cpm())) + '자) 잡아 보세요. 강단에서는 원고보다 길어지기 쉽습니다.</p>' : '') + '</section>');
+    }
+    var places = SB.placeStats(db);
+    if (places.length) {
+      var total = places.reduce(function (n, x) { return n + x.count; }, 0);
+      out.push(sectionHead('전한 곳', '<span class="count">' + places.length + '곳 · 모두 ' + total + '번</span>'));
+      out.push('<section class="panel pad places"><ul class="th-rows">' + places.slice(0, u.allPlaces ? 200 : 8).map(function (x) {
+        return '<li><button class="link" type="button" data-act="place-go" data-v="' + esc(x.place) + '">' + esc(x.place) + '</button><span>마지막 ' + esc(x.last) + '</span><b>' + x.count + '번</b></li>';
+      }).join('') + '</ul>' + (places.length > 8 && !u.allPlaces ? '<button class="btn ghost block" type="button" data-act="places-all">' + places.length + '곳 모두 보기</button>' : '') +
+        '<p class="hint">설교의 "나눔" 단계 → 전한 곳에 적은 기록입니다. 누르면 그곳에서 전한 설교만 봅니다.</p></section>');
     }
     var words = {};
     db.projects.forEach(function (p) { p.words.forEach(function (w) { if (!w.original) return; var k = w.original; (words[k] = words[k] || { w: w, ps: [] }).ps.push(p); }); });
@@ -444,6 +512,39 @@
         '<span class="wb-links">' + x.ps.map(function (p) { return '<a href="#/s/' + esc(p.id) + '">' + esc(p.scripture || p.title) + '</a>'; }).join('') + '</span></span></li>';
     }).join('') + '</ul>' : '<p class="hint pad">원어 카드를 만들면 설교를 넘나들며 여기에 모입니다.</p>');
     return page(band('bar', '서재', ''), out.join(''));
+  }
+
+  /* ================================================================ 2.3 설교 씨앗함 */
+  function seedItem(s, revisit) {
+    return '<li class="sd-item"><button class="sd-main" type="button" data-act="seed-edit" data-v="' + esc(s.id) + '">' + kindTag(s) +
+      '<span class="sd-body"><span class="sd-text">' + esc(s.text) + '</span><small>' + esc(seedMeta(s)) + '</small></span></button>' +
+      '<span class="sd-acts">' + (revisit ? '<button class="btn sm ghost" type="button" data-act="seed-seen" data-v="' + esc(s.id) + '">봤어요</button>' : '') +
+      '<button class="btn sm" type="button" data-act="seed-to" data-v="' + esc(s.id) + '">설교에</button></span></li>';
+  }
+  function seeds() {
+    var app = A(), db = app.db, u = app.ui.seeds, list = SB.filterSeeds(db.seeds, u), books = SB.seedBooks(db), tags = SB.seedTags(db), out = [];
+    var filtered = !!(u.q || u.kind || u.book || u.tag);
+    out.push('<button class="btn primary block" type="button" data-act="seed-add">' + I('plus') + '씨앗 적기</button>');
+    if (db.seeds.length) {
+      out.push('<div class="toolbar"><label class="search">' + I('search') + '<input class="input" id="seed-q" type="search" value="' + esc(u.q) + '" placeholder="씨앗 찾기 (글·구절·태그)" aria-label="씨앗 찾기"></label></div>');
+      out.push('<div class="chips status-chips">' + [{ v: '', label: '전체' }].concat(SB.SEED_KINDS).map(function (k) { return '<button type="button" class="chip" data-act="seed-kind" data-v="' + k.v + '" aria-pressed="' + (u.kind === k.v) + '">' + esc(k.label) + '</button>'; }).join('') + '</div>');
+      if (books.length || tags.length) out.push('<div class="filters">' +
+        (books.length ? '<select class="select" data-act-change="seed-book" aria-label="성경"><option value="">모든 성경</option>' + books.map(function (b) { return '<option value="' + b.n + '"' + (String(b.n) === String(u.book) ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('') + '</select>' : '') +
+        (tags.length ? '<select class="select" data-act-change="seed-tag" aria-label="태그"><option value="">모든 태그</option>' + tags.map(function (t) { return '<option' + (t === u.tag ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select>' : '') + '</div>');
+    }
+    var rv = filtered ? [] : SB.seedsToRevisit(db);
+    if (rv.length) {
+      out.push(sectionHead('이번 주 다시 보기', '<span class="count">2주 넘게 안 본 씨앗</span>'));
+      out.push('<ul class="list panel sd-list revisit">' + rv.map(function (x) { return seedItem(x, true); }).join('') + '</ul>');
+    }
+    if (!db.seeds.length) out.push(empty('spark', '씨앗함이 비어 있습니다', '길에서, 심방 중에, 책을 읽다 떠오른 한 줄을 담아 두세요. 설교를 준비할 때 본문과 태그에 맞춰 꺼내 드립니다.', ''));
+    else if (!list.length) out.push(empty('search', '찾는 씨앗이 없습니다', '검색어나 거르기를 바꿔 보세요.', '<button class="btn" type="button" data-act="seed-clear">거르기 지우기</button>'));
+    else {
+      out.push(sectionHead(filtered ? '찾은 씨앗' : '모든 씨앗', '<span class="count">' + list.length + '개</span>'));
+      out.push('<ul class="list panel sd-list">' + list.map(function (x) { return seedItem(x, false); }).join('') + '</ul>');
+    }
+    out.push('<p class="saved-note">' + I('lock') + ' 씨앗은 백업에 들어가고, 설교 파일로 보낼 때는 빠집니다(설교에 넣은 글만 갑니다)</p>');
+    return page(band('bar', '설교 씨앗함', '#/', '<button class="icon-btn" type="button" data-act="seed-add" aria-label="씨앗 적기">' + I('plus') + '</button>'), out.join(''));
   }
 
   /* ================================================================ 내보내기 */
@@ -484,7 +585,8 @@
   function more() {
     var app = A(), db = app.db;
     var rows = [
-      ['#/library', 'map', '서재', '66권 지도 · 해마다 설교 · 원어 단어장'],
+      ['#/seeds', 'spark', '설교 씨앗함', '떠오른 생각·예화·본문·질문 ' + db.seeds.length + '개'],
+      ['#/library', 'map', '서재', '66권 지도 · 해마다 설교 · 전한 곳 · 원어 단어장'],
       ['#/settings', 'sliders', '설정', '설교자 · 말 속도 · 글자 크기 · 색'],
       ['#/data', 'database', '데이터', '백업 · 복원 · 설교·플래너 파일 가져오기'],
       ['#/help', 'help', '도움말', '자주 묻는 질문']
@@ -523,7 +625,7 @@
     var words = db.projects.reduce(function (n, p) { return n + p.words.length; }, 0);
     var chars = db.projects.reduce(function (n, p) { return n + SB.sermonStats(p, s.cpm).total.withoutSpaces; }, 0);
     return page(band('bar', '데이터', '#/more'),
-      '<section class="panel data-sum"><div><b>' + db.projects.length + '</b><span>설교</span></div><div><b>' + SB.allSeries(db).length + '</b><span>시리즈</span></div><div><b>' + words + '</b><span>원어 카드</span></div><div><b>' + (chars > 9999 ? Math.round(chars / 1000) + '천' : SB.fmtNum(chars)) + '</b><span>원고 글자</span></div></section>' +
+      '<section class="panel data-sum"><div><b>' + db.projects.length + '</b><span>설교</span></div><div><b>' + db.seeds.length + '</b><span>씨앗</span></div><div><b>' + words + '</b><span>원어 카드</span></div><div><b>' + (chars > 9999 ? Math.round(chars / 1000) + '천' : SB.fmtNum(chars)) + '</b><span>원고 글자</span></div></section>' +
       '<p class="hint">' + I('lock') + ' 저장 위치: ' + esc(app.storeLabel()) + (s.lastBackupAt ? ' · 마지막 백업 ' + esc(SB.relDay(s.lastBackupAt.slice(0, 10))) : '') + '</p>' +
       sectionHead('백업') +
       '<section class="panel form-panel"><button class="btn primary block" type="button" data-act="backup">' + I('download') + '백업 파일 받기</button>' +
@@ -538,6 +640,9 @@
   }
   function help() {
     var faq = [
+      ['설교 씨앗함은 무엇인가요?', '길을 걷다, 심방하다 떠오른 생각·예화·본문·질문을 한 줄로 담아 두는 곳입니다. 홈의 "씨앗 적기"를 누르고 한 줄 적으면 끝. "창 22:8"처럼 구절을 적으면 본문으로, "#감사"처럼 적으면 태그로 알아봅니다. 설교를 준비할 때 위쪽 반짝이 단추(씨앗 꺼내 쓰기)를 누르면 같은 본문·같은 책·같은 태그의 씨앗부터 보여 주고, "넣기"를 누르면 예화는 예화·적용에, 질문은 주해 질문에, 본문은 교차 구절에, 생각은 빈 대지 원고에 들어갑니다.'],
+      ['한 설교를 여러 곳에서 전했어요', '설교의 "나눔" 단계 아래 "전한 곳"에 날짜·장소·예배·걸린 시간을 기록마다 적습니다. 같은 곳에서 이 설교(또는 같은 본문 설교)를 전에 전했다면 "이 곳에서 ○○에 이미 전한 설교입니다"라고 알려 드립니다. 서재 → 전한 곳에서 장소별 횟수를 봅니다.'],
+      ['설교 틀은 무엇인가요?', '새 설교를 만들 때 빈 설교·3대지·강해·이야기·장례·결혼·심방·새벽 중 하나를 고르면 대지 수와 대지 안내, 목표 시간, 예배 이름을 알맞게 채워 줍니다. 대지 안내는 흐린 글씨라 그대로 두거나 제목을 적으면 됩니다.'],
       ['"원고 다듬기"는 무엇을 보나요?', '원고 단계의 시간 막대 아래에서 80자가 넘는 긴 문장, "정말·그런데·그래서" 같은 자주 쓰는 말, 대지마다 원고 길이가 크게 다른 곳, 빈 결론을 알려 줍니다. 전에 쓴 설교의 예화·서론·결론과 비슷한 문단이 있으면 그 설교도 알려 드립니다. 고칠지 말지는 설교자가 정합니다.'],
       ['지난 설교 돌아보기 알림은?', '최근 3주 안에 전한 설교에 실제 걸린 시간도, 돌아보기도 없으면 홈에서 알려 드립니다. 적어 두면 서재의 "목표와 실제 시간"에서 내가 목표보다 길게 혹은 짧게 전하는 습관을 볼 수 있습니다.'],
       ['인터넷이 없어도 되나요?', '네. 한 번 열면 기기에 저장되어 비행기 모드에서도 열립니다. 기록도 기기 안에만 있습니다.'],
@@ -552,7 +657,7 @@
     return page(band('bar', '도움말', '#/more'), '<section class="panel faq">' + faq.map(function (f) { return '<details><summary>' + esc(f[0]) + I('down') + '</summary><p>' + esc(f[1]) + '</p></details>'; }).join('') + '</section>');
   }
 
-  SB.Views = { reviewHtml: reviewHtml,
+  SB.Views = { reviewHtml: reviewHtml, seeds: seeds, seedPickList: seedPickList, warnHtml: warnHtml, typeSelect: typeSelect, placeOptions: placeOptions, kindTag: kindTag,
     band: band, home: home, sermons: sermons, editor: editor, plan: plan, library: library, exportView: exportView, more: more, settings: settings, data: data, help: help,
     statsHtml: statsHtml, versesHtml: versesHtml, field: field, seg: seg, EXPORTS: EXPORTS, exportText: exportText, STEPS: STEPS, dirAttr: dirAttr
   };

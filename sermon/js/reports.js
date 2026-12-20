@@ -1,7 +1,7 @@
 /* =========================================================================
    설교 워크벤치 2.0 — reports (내보내기 · 공유 파일)
    옵시디언 마크다운 · A4 인쇄 · 원고 글 · 목장 나눔지 · 주보 요약 · 설교 파일(.sermon.json)
-   DOM 없음. 돌아보기(after)는 개인 기록이라 공유 파일에 넣지 않습니다.
+   DOM 없음. 돌아보기(after)·전한 곳(deliveries)은 개인 기록이라 공유 파일에 넣지 않습니다. 씨앗함은 db 단위라 들어가지 않습니다.
    ========================================================================= */
 (function (root) {
   'use strict';
@@ -176,7 +176,7 @@
   function pack(projects, from) {
     return {
       format: FORMAT, v: 1, from: from || '', sentAt: SB.now().toISOString(),
-      projects: projects.map(function (p) { var c = JSON.parse(JSON.stringify(p)); delete c.after; delete c.received; return c; })
+      projects: projects.map(function (p) { var c = JSON.parse(JSON.stringify(p)); delete c.after; delete c.deliveries; delete c.received; return c; })
     };
   }
   function isPackage(o) { return !!(o && o.format === FORMAT && Array.isArray(o.projects)); }
@@ -188,7 +188,7 @@
       inc.received = { from: String(pkg.from || ''), at: SB.now().toISOString() };
       if (!cur) { db.projects.push(inc); added++; ids.push(inc.id); return; }
       if (String(inc.updatedAt) > String(cur.updatedAt)) {
-        inc.after = cur.after;
+        inc.after = cur.after; inc.deliveries = cur.deliveries;
         db.projects[db.projects.indexOf(cur)] = inc; updated++; ids.push(inc.id);
       } else { same++; ids.push(cur.id); }
     });

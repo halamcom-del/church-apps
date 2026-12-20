@@ -1,6 +1,7 @@
 /* =========================================================================
-   새가족 돌봄 2.0 — core (순수 로직: DOM 없음, Node 테스트 가능)
+   새가족 돌봄 2.3 — core (순수 로직: DOM 없음, Node 테스트 가능)
    스키마 v2 · 1.0 옮기기 · 정착 단계 자동 이동 · 지연 경보 · 교육 일정 · 통계
+   2.3: 연락 시도·첫 주 연락 계획 · 다시 알려 주기 · 가족 함께 등록 · 등록 달별 정착률
    ========================================================================= */
 (function (root) {
   'use strict';
@@ -15,7 +16,9 @@
     { k: 'settled', label: '목장 정착', short: '정착', icon: 'users', hint: '목장 배정과 정착 완료' }
   ];
   var STAGE_KEYS = STAGES.map(function (s) { return s.k; });
-  var SOURCES = ['예배 방문', '지인 초대', '전도', '온라인', '병원·심방', '이사 와서', '기타'];
+  /* 방문 경로. 2.2까지 쓰던 '예배 방문'은 옛 기록에서 그대로 보임(목록에서만 빠짐) */
+  var SOURCES = ['지인 초대', '전도', '이사 와서', '온라인', '지나가다 들름', '병원·심방', '기타'];
+  var RELATIONS = ['본인', '배우자', '자녀', '부모', '형제·자매', '기타'];
   var FAITHS = ['처음 믿음', '다른 교회에서 옴', '오랜만에 다시', '모태 신앙', '기타'];
   var STATUSES = [
     { k: 'active', label: '함께 가는 중' },
@@ -37,8 +40,11 @@
   var ACTS = {
     call: { label: '전화', icon: 'phone' }, text: { label: '문자·카톡', icon: 'message' },
     visit: { label: '만남·심방', icon: 'house' }, education: { label: '교육', icon: 'book' },
-    note: { label: '메모', icon: 'note' }, stage: { label: '단계 이동', icon: 'right' }
+    note: { label: '메모', icon: 'note' }, stage: { label: '단계 이동', icon: 'right' },
+    letter: { label: '손편지·카드', icon: 'gift' }, other: { label: '기타 연락', icon: 'heart' }
   };
+  /* 연락 시도로 치는 기록 */
+  var ATTEMPT_TYPES = ['call', 'text', 'visit', 'letter', 'other'];
   var DEFAULT_TEMPLATES = {
     welcome: '{이름}님, 안녕하세요. {교회} {담당}입니다. 지난 주일 함께 예배드려 정말 반가웠습니다. 교회 생활에 궁금한 것이 있으면 언제든 편하게 연락 주세요. 이번 주도 평안하시길 기도합니다.',
     education: '{이름}님, 이번 주일 예배 후 새가족 교육 {주차}주차 "{과정}" 시간이 있습니다. 기다리겠습니다. 문의는 {담당}에게 주세요.',
@@ -82,6 +88,13 @@
     return new Date(v).getTime();
   }
   function addDays(s, n) { var d = parseISO(s) || parseISO(todayISO()); d.setDate(d.getDate() + n); return isoOf(d); }
+  function addMonths(s, k) {
+    var d = parseISO(s) || parseISO(todayISO()), day = d.getDate();
+    var t = new Date(d.getFullYear(), d.getMonth() + k, 1);
+    var last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    t.setDate(Math.min(day, last));
+    return isoOf(t);
+  }
   function daysBetween(a, b) { var x = parseISO(a), y = parseISO(b); return x && y ? Math.round((y - x) / 86400000) : 0; }
   function hoursSince(v, at) { var t = toTime(v); return isNaN(t) ? 0 : ((at ? toTime(at) : now().getTime()) - t) / 3600000; }
   function fmtMD(s) { var d = parseISO(dayOf(s)); return d ? (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + WD[d.getDay()] + ')' : ''; }
@@ -140,6 +153,13 @@
   function normDates(list) {
     return (Array.isArray(list) ? list : []).map(dayOf).filter(function (d, i, a) { return d && a.indexOf(d) === i; }).sort();
   }
+  var PLAN_KEYS = ['welcome', 'again', 'letter', 'sunday2'];
+  function normPlan(p) {
+    var o = {};
+    p = p && typeof p === 'object' ? p : {};
+    PLAN_KEYS.forEach(function (k) { if (p[k]) o[k] = str(p[k]); });
+    return o;
+  }
   function normalizeNewcomer(n) {
     n = n || {};
     var t = now().toISOString();
@@ -151,7 +171,9 @@
       prevChurch: str(n.prevChurch), family: str(n.family), area: str(n.area), birthYear: str(n.birthYear),
       firstImpression: str(n.firstImpression), prayer: str(n.prayer), notes: str(n.notes),
       stage: stage, stageEnteredAt: str(n.stageEnteredAt) || reg, firstContactAt: n.firstContactAt ? str(n.firstContactAt) : null,
-      status: pick(n.status, STATUSES.map(function (s) { return s.k; }), 'active'), snoozeUntil: str(n.snoozeUntil),
+      status: pick(n.status, STATUSES.map(function (s) { return s.k; }), 'active'), snoozeUntil: dayOf(str(n.snoozeUntil)),
+      snoozeReason: str(n.snoozeReason), snoozedAt: n.snoozeUntil ? str(n.snoozedAt) : '',
+      referrer: str(n.referrer), familyId: str(n.familyId), relation: n.familyId ? pick(n.relation, RELATIONS, '') : '', plan: normPlan(n.plan),
       barnabas: str(n.barnabas), mokjang: str(n.mokjang),
       childrenDept: (Array.isArray(n.childrenDept) ? n.childrenDept : []).filter(function (d, i, a) { return deptLabel(d) && a.indexOf(d) === i; }),
       childrenNote: str(n.childrenNote), education: normEdu(n.education), timeline: normTimeline(n.timeline),
@@ -210,9 +232,33 @@
   }
 
   /* --------------------------------------------------------- 성공 기반 판정 */
+  /* 연락이 "닿은" 기록: 통화함 · 문자 · 손편지·카드 · 만남 · 기타(닿음). 안 받은 전화·못 만난 방문은 시도일 뿐 */
+  function isReached(t) {
+    return (t.type === 'call' && t.connected) || t.type === 'text' || t.type === 'letter' || (t.type === 'visit' && t.visited) || (t.type === 'other' && t.connected);
+  }
+  function isAttempt(t) { return ATTEMPT_TYPES.indexOf(t.type) >= 0; }
+  function contactAttempts(n) {
+    return n.timeline.filter(isAttempt).slice().sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+  }
+  function attemptSummary(n) {
+    var list = contactAttempts(n), reached = list.filter(isReached).length;
+    return { total: list.length, reached: reached, missed: list.length - reached, last: list.length ? list[list.length - 1] : null };
+  }
   function hasSuccessfulContact(n) {
     if (n.firstContactAt) return true;
-    return n.timeline.some(function (t) { return (t.type === 'call' && t.connected) || t.type === 'text' || (t.type === 'visit' && t.visited) || (t.type === 'education' && t.week); });
+    return n.timeline.some(function (t) { return isReached(t) || (t.type === 'education' && t.week); });
+  }
+  /* 기록을 지울 때: 지운 것이 '닿은 연락'이었다면 첫 연락 시각을 남은 기록으로 다시 계산 */
+  function removeTimeline(n, id) {
+    var t = null;
+    n.timeline = n.timeline.filter(function (x) { if (x.id === id) { t = x; return false; } return true; });
+    if (!t) return false;
+    if (isReached(t) || (t.type === 'education' && t.week)) {
+      var left = n.timeline.filter(function (x) { return isReached(x) || (x.type === 'education' && x.week); }).map(function (x) { return x.at; }).sort();
+      n.firstContactAt = left.length ? left[0] : null;
+    }
+    touch(n);
+    return true;
   }
   function hasSuccessfulVisit(n) { return n.timeline.some(function (t) { return t.type === 'visit' && t.visited; }); }
   function eduDone(n) { var c = 0; for (var w = 1; w <= 4; w++) if (n.education[w].done) c++; return c; }
@@ -248,7 +294,7 @@
     function mark() { if (!n.firstContactAt) n.firstContactAt = at; }
     function adv(to) { if (advanceTo(n, to, act.by, at)) moved.push(to); }
     if (e.type === 'call' && e.connected) { mark(); adv('contacted'); }
-    else if (e.type === 'text') { mark(); adv('contacted'); }
+    else if (e.type === 'text' || e.type === 'letter' || (e.type === 'other' && e.connected)) { mark(); adv('contacted'); }
     else if (e.type === 'visit' && e.visited) { mark(); adv('visit'); }
     else if (e.type === 'education' && e.week) {
       mark();
@@ -257,8 +303,22 @@
       if (eduDone(n) === 4) adv('visit');
     }
     if (n.status === 'left' && (e.connected || e.visited || e.type === 'education')) n.status = 'active';
+    /* 미뤄 둔 날이 지난 뒤 연락이 닿으면 "미뤄 둔 분" 표시를 거둠 */
+    if ((isReached(e) || e.type === 'education') && snoozeReturned(n)) clearSnooze(n);
     touch(n);
     return { entry: e, moved: moved };
+  }
+  /* 가족에게 한 번에 연락한 경우(집 전화·가족 단톡 등) 함께 등록한 가족 모두에게 같은 기록 */
+  function logActivityFamily(db, n, act, withFamily) {
+    var r = logActivity(n, act);
+    if (!r) return null;
+    r.family = [];
+    if (withFamily) familyOf(db, n).forEach(function (m) {
+      if (m.status === 'left') return;
+      var x = logActivity(m, Object.assign({}, act, { note: (act.note ? act.note + ' ' : '') + '(' + n.name + '님 가족과 함께)' }));
+      if (x) r.family.push({ n: m, moved: x.moved });
+    });
+    return r;
   }
   function toggleEducation(n, week, done, by) {
     week = Number(week);
@@ -326,7 +386,7 @@
   /* 이번 주일(오늘이 주일이면 오늘) 교육을 받을 분 */
   function eduThisSunday(db) {
     var sun = nextSundayAfter(addDays(todayISO(), -1));
-    return db.newcomers.filter(function (n) { return n.status === 'active' && n.stage !== 'settled'; }).map(function (n) {
+    return db.newcomers.filter(function (n) { return n.status === 'active' && n.stage !== 'settled' && !isSnoozed(n); }).map(function (n) {
       var x = eduSchedule(db, n).filter(function (e) { return e.next; })[0];
       return x && x.date <= sun && (n.stage === 'education' || n.stage === 'contacted' || x.week > 1) ? { n: n, e: x } : null;
     }).filter(Boolean);
@@ -334,7 +394,7 @@
 
   /* ---------------------------------------------------- 정착 뒤 안부 점검 */
   var CHECKS = [{ d: 30, label: '정착 한 달 안부' }, { d: 90, label: '정착 석 달 안부' }];
-  function successAt(t) { return (t.type === 'call' && t.connected) || t.type === 'text' || (t.type === 'visit' && t.visited); }
+  function successAt(t) { return isReached(t); }
   function settleCheck(n) {
     if (n.stage !== 'settled') return null;
     var sd = dayOf(n.stageEnteredAt), days = daysBetween(sd, todayISO());
@@ -351,17 +411,51 @@
 
   /* --------------------------------------------------------------- 경보 */
   var SEV = { danger: 0, warn: 1, info: 2 };
-  function isSnoozed(n) { return !!n.snoozeUntil && n.snoozeUntil >= todayISO(); }
+  /* ------------------------------------------------------ 다시 알려 주기 */
+  /* snoozeUntil 날짜가 되면 다시 알림에 나옴(그날 포함). 2.2의 "잠시 쉼"(status paused)은 그대로 둠 */
+  function isSnoozed(n) { return !!n.snoozeUntil && n.snoozeUntil > todayISO(); }
+  function snoozeReturned(n) { return n.status === 'active' && !!n.snoozedAt && !!n.snoozeUntil && n.snoozeUntil <= todayISO(); }
+  function snoozeNewcomer(n, until, reason, by) {
+    until = dayOf(str(until));
+    if (!until || until <= todayISO()) return false;
+    n.snoozeUntil = until; n.snoozeReason = str(reason).trim(); n.snoozedAt = now().toISOString();
+    if (n.status === 'paused') n.status = 'active';
+    n.timeline.push({ id: uid('tl'), type: 'note', at: n.snoozedAt, by: str(by), note: '다시 알려 주기: ' + fmtMD(until) + (n.snoozeReason ? ' (' + n.snoozeReason + ')' : ''),
+      connected: false, visited: false, week: null, from: null, to: null });
+    touch(n);
+    return true;
+  }
+  function clearSnooze(n) { n.snoozeUntil = ''; n.snoozeReason = ''; n.snoozedAt = ''; touch(n); }
+  function snoozeUntilOf(kind, custom) {
+    var t = todayISO();
+    if (kind === '1w') return addDays(t, 7);
+    if (kind === '2w') return addDays(t, 14);
+    if (kind === '1m') return addMonths(t, 1);
+    return dayOf(str(custom));
+  }
+  function snoozedList(db) {
+    return db.newcomers.filter(function (n) { return n.status === 'active' && isSnoozed(n); })
+      .sort(function (a, b) { return a.snoozeUntil < b.snoozeUntil ? -1 : a.snoozeUntil > b.snoozeUntil ? 1 : 0; });
+  }
+  function snoozeNote(n) { return '미뤄 둔 분' + (n.snoozeReason ? ' (' + n.snoozeReason + ')' : ''); }
+
   function computeAlerts(db) {
     var out = [], today = todayISO(), H = db.settings.contactHours, D = db.settings.staleDays;
     db.newcomers.forEach(function (n) {
+      /* 2.2 "잠시 쉼"의 기한이 지났으면 조용히 알려 줌 */
+      if (n.status === 'paused' && n.snoozeUntil && n.snoozeUntil <= today) {
+        out.push({ kind: 'pause_end', sev: 'info', w: 30, ncId: n.id, name: n.name, days: daysBetween(n.snoozeUntil, today), title: '쉼 기한이 지남', detail: fmtMD(n.snoozeUntil) + '까지 쉬기로 했습니다' });
+        return;
+      }
       if (n.status !== 'active' || isSnoozed(n)) return;
+      var start = out.length;
       var regDay = dayOf(n.registeredAt);
       var days = daysBetween(regDay, today);
       if (n.stage === 'registered' && !hasSuccessfulContact(n)) {
-        var h = hoursSince(n.registeredAt);
-        if (h >= H) out.push({ kind: 'no_contact', sev: 'danger', w: 1000 + days, ncId: n.id, name: n.name, days: days, title: '아직 연락 못 함', detail: '등록한 지 ' + days + '일' });
-        else if (h >= 24) out.push({ kind: 'contact_due', sev: 'info', w: 100 + days, ncId: n.id, name: n.name, days: days, title: '환영 연락할 때', detail: '등록 ' + (days ? days + '일째' : '오늘') });
+        var h = hoursSince(n.registeredAt), as = attemptSummary(n);
+        var tried = as.missed ? ' · 시도 ' + as.missed + '번 (닿지 않음)' : '';
+        if (h >= H) out.push({ kind: 'no_contact', sev: 'danger', w: 1000 + days, ncId: n.id, name: n.name, days: days, title: '아직 연락 못 함', detail: '등록한 지 ' + days + '일' + tried });
+        else if (h >= 24) out.push({ kind: 'contact_due', sev: 'info', w: 100 + days, ncId: n.id, name: n.name, days: days, title: '환영 연락할 때', detail: '등록 ' + (days ? days + '일째' : '오늘') + tried });
       }
       var rec = recommend(n);
       if (n.stage !== 'settled' && !(rec && rec.kind === 'advance') && hoursSince(n.stageEnteredAt) >= D * 24) {
@@ -373,6 +467,11 @@
       var sc = settleCheck(n);
       if (sc) out.push({ kind: 'settle_check', sev: 'info', w: 40, ncId: n.id, name: n.name, days: sc.days, title: sc.label, detail: (n.mokjang ? n.mokjang + ' · ' : '') + '정착 ' + sc.days + '일째' });
       if (rec && rec.kind === 'advance') out.push({ kind: 'ready', sev: 'info', w: 60, ncId: n.id, name: n.name, days: 0, title: rec.label, detail: rec.reason });
+      /* 미뤄 둔 날이 지나 돌아온 분: 다른 알림에 한 줄 붙이고, 알림이 없으면 따로 하나 */
+      if (snoozeReturned(n)) {
+        if (out.length > start) out.slice(start).forEach(function (a) { a.snoozed = true; a.detail += ' · ' + snoozeNote(n); });
+        else out.push({ kind: 'snooze_back', sev: 'warn', w: 450, ncId: n.id, name: n.name, days: daysBetween(n.snoozeUntil, today), snoozed: true, title: '미뤄 둔 분', detail: (n.snoozeReason ? n.snoozeReason + ' · ' : '') + fmtMD(n.snoozeUntil) + '에 다시 챙기기로 함' });
+      }
     });
     db.visits.forEach(function (v) {
       if (v.status !== 'scheduled') return;
@@ -402,6 +501,7 @@
   function nextStep(db, n) {
     if (n.status === 'left') return '연락이 끊긴 분입니다. 다시 닿으면 기록을 남겨 주세요';
     if (n.status === 'paused') return '잠시 쉬는 중입니다' + (n.snoozeUntil ? ' (' + fmtMD(n.snoozeUntil) + '까지)' : '');
+    if (isSnoozed(n)) return fmtMD(n.snoozeUntil) + '에 다시 알려 드립니다' + (n.snoozeReason ? ' (' + n.snoozeReason + ')' : '');
     var miss = missedInRow(n);
     if (miss >= 2) return '주일에 ' + miss + '주 연속 못 오셨습니다. 안부를 여쭤 보세요';
     var sc = settleCheck(n);
@@ -490,7 +590,7 @@
 
   /* --------------------------------------------------------- 찾기·정렬 */
   function searchText(n) {
-    return [n.name, n.phone, phoneDigits(n.phone), n.barnabas, n.mokjang, n.whyCame, n.source, n.faith, n.prevChurch, n.family, n.area, n.prayer, n.notes, n.firstImpression, n.childrenNote].join(' ').toLowerCase();
+    return [n.name, n.phone, phoneDigits(n.phone), n.barnabas, n.mokjang, n.whyCame, n.source, n.referrer, n.faith, n.prevChurch, n.family, n.area, n.prayer, n.notes, n.firstImpression, n.childrenNote, n.snoozeReason].join(' ').toLowerCase();
   }
   function filterNewcomers(db, o) {
     o = o || {};
@@ -504,6 +604,7 @@
       if (o.stage && o.stage !== 'all' && n.stage !== o.stage) return false;
       if (o.barnabas && n.barnabas !== o.barnabas) return false;
       if (o.delayed && !flagged[n.id]) return false;
+      if (o.snoozed && !isSnoozed(n)) return false;
       if (q && searchText(n).indexOf(q) < 0) return false;
       return true;
     });
@@ -548,7 +649,8 @@
     var at = day === todayISO() ? now().toISOString() : new Date(parseISO(day).getTime() + 11 * 3600000).toISOString();
     var n = normalizeNewcomer({ name: f.name, phone: f.phone, registeredAt: at, stageEnteredAt: at, source: f.source, whyCame: f.whyCame, faith: f.faith,
       family: f.family, area: f.area, prevChurch: f.prevChurch, barnabas: f.barnabas, prayer: f.prayer, childrenDept: f.childrenDept, childrenNote: f.childrenNote,
-      consent: f.consent, fromDesk: f.fromDesk, firstImpression: f.firstImpression });
+      consent: f.consent, fromDesk: f.fromDesk, firstImpression: f.firstImpression, birthYear: f.birthYear, referrer: f.referrer,
+      familyId: f.familyId, relation: f.relation });
     return n;
   }
   function samePerson(db, name, phone) {
@@ -589,6 +691,168 @@
   }
   function reopenVisit(v) { v.status = 'scheduled'; v.completedDate = ''; v.updatedAt = now().toISOString(); }
 
+  /* ------------------------------------------------------ 첫 주 연락 계획 */
+  /* 연락 기록에서 저절로 체크되고, 저절로 안 되는 것은 손으로 체크(n.plan[k] = 체크한 시각) */
+  var PLAN = [
+    { k: 'welcome', label: '48시간 안에 환영 연락', hint: '전화가 닿거나 문자·카드를 보내면 체크됩니다' },
+    { k: 'again', label: '1주 안에 다른 방법으로 한 번 더', hint: '첫 연락과 다른 방법(전화↔문자↔카드↔만남)으로' },
+    { k: 'letter', label: '손편지·환영 카드', hint: '2주 안에. "손편지·카드"로 기록하면 체크됩니다' },
+    { k: 'sunday2', label: '두 번째 주일에 먼저 인사', hint: '그 주일 출석을 체크하거나 만남을 기록하면 체크됩니다' }
+  ];
+  function firstWeekPlan(n) {
+    var reg = n.registeredAt, regD = dayOf(reg), today = todayISO();
+    var ok = contactAttempts(n).filter(isReached);
+    var hrs = function (t) { return hoursSince(reg, t.at); };
+    var sun2 = nextSundayAfter(regD);
+    var auto = {};
+    var w = ok.filter(function (t) { return hrs(t) <= 48; })[0];
+    if (w) auto.welcome = { at: w.at, late: false };
+    else if (ok.length) auto.welcome = { at: ok[0].at, late: true };
+    var week = ok.filter(function (t) { return hrs(t) <= 24 * 7; });
+    if (week.length) {
+      var second = week.filter(function (t) { return t.type !== week[0].type; })[0];
+      if (second) auto.again = { at: second.at, late: false };
+    }
+    var lt = n.timeline.filter(function (t) { return t.type === 'letter'; })[0];
+    if (lt) auto.letter = { at: lt.at, late: daysBetween(regD, dayOf(lt.at)) > 14 };
+    if (attended(n, sun2)) auto.sunday2 = { at: sun2, late: false };
+    else {
+      var met = ok.filter(function (t) { return dayOf(t.at) === sun2 && (t.type === 'visit' || t.type === 'other' || t.type === 'call'); })[0];
+      if (met) auto.sunday2 = { at: met.at, late: false };
+    }
+    var due = { welcome: dayOf(new Date(toTime(reg) + 48 * 3600000).toISOString()), again: addDays(regD, 7), letter: addDays(regD, 14), sunday2: sun2 };
+    return PLAN.map(function (p) {
+      var a = auto[p.k], m = n.plan[p.k];
+      var done = !!(a || m);
+      var state = done ? (a && a.late ? 'late' : 'done') : due[p.k] < today ? 'overdue' : due[p.k] === today ? 'today' : 'later';
+      return { k: p.k, label: p.label, hint: p.hint, due: due[p.k], done: done, auto: !!a, manual: !a && !!m, at: a ? a.at : m || '', state: state };
+    });
+  }
+  function togglePlan(n, k, on) {
+    if (PLAN_KEYS.indexOf(k) < 0) return false;
+    if (on) n.plan[k] = now().toISOString(); else delete n.plan[k];
+    touch(n);
+    return true;
+  }
+  function planProgress(n) { var p = firstWeekPlan(n); return { done: p.filter(function (x) { return x.done; }).length, total: p.length }; }
+  /* 상세 화면에 계획을 보여 줄 때: 등록 5주 안이거나 아직 다 못 했고 정착 전 */
+  function showPlan(n) {
+    var d = daysBetween(dayOf(n.registeredAt), todayISO());
+    if (n.stage === 'settled') return false;
+    return d <= 35 || (d <= 70 && planProgress(n).done < PLAN.length);
+  }
+
+  /* ------------------------------------------------------------- 가족 */
+  var REL_ORDER = { '본인': 0, '배우자': 1, '부모': 2, '자녀': 3, '형제·자매': 4, '기타': 5, '': 6 };
+  function familyOf(db, n, withSelf) {
+    if (!n.familyId) return withSelf ? [n] : [];
+    return db.newcomers.filter(function (m) { return m.familyId === n.familyId && (withSelf || m.id !== n.id); }).sort(function (a, b) {
+      return (REL_ORDER[a.relation] - REL_ORDER[b.relation]) || (str(a.birthYear) < str(b.birthYear) ? -1 : str(a.birthYear) > str(b.birthYear) ? 1 : 0) || a.name.localeCompare(b.name, 'ko');
+    });
+  }
+  /* 대표 한 분(f) + 가족(members: [{relation, name, phone, birthYear}])을 따로따로 새가족으로, 같은 familyId로 묶음.
+     같이 들어가는 것: 처음 오신 날·경로·인도한 분·바나바·사는 곳. 기도제목·메모·계기 같은 개인 기록은 대표에게만 */
+  function newFamily(db, f, members) {
+    f = f || {};
+    var list = (Array.isArray(members) ? members : []).filter(function (m) { return m && str(m.name).trim(); });
+    var head = newNewcomer(db, f);
+    if (!list.length) return [head];
+    var fid = uid('fam');
+    head.familyId = fid; head.relation = RELATIONS.indexOf(f.relation) >= 0 ? f.relation : '본인';
+    var out = [head];
+    list.forEach(function (m) {
+      var rel = RELATIONS.indexOf(m.relation) >= 0 ? m.relation : '기타';
+      out.push(newNewcomer(db, { name: m.name, phone: m.phone, birthYear: m.birthYear, date: f.date, source: f.source, referrer: f.referrer, barnabas: f.barnabas,
+        area: f.area, faith: m.faith, consent: f.consent, fromDesk: f.fromDesk, family: head.name + '님의 ' + rel, familyId: fid, relation: rel,
+        childrenDept: m.childrenDept }));
+    });
+    return out;
+  }
+  /* 이미 등록한 두 분을 가족으로 잇기. b 쪽에 다른 가족이 있으면 그 가족도 함께 옮김 */
+  function linkFamily(db, a, b, relation) {
+    if (!a || !b || a.id === b.id) return false;
+    var fid = a.familyId || b.familyId || uid('fam');
+    if (!a.familyId) { a.familyId = fid; if (!a.relation) a.relation = '본인'; touch(a); }
+    if (b.familyId && b.familyId !== fid) {
+      var old = b.familyId;
+      db.newcomers.forEach(function (m) { if (m.familyId === old) { m.familyId = fid; touch(m); } });
+    }
+    b.familyId = fid; b.relation = RELATIONS.indexOf(relation) >= 0 ? relation : (b.relation || '기타');
+    touch(b);
+    return true;
+  }
+  function unlinkFamily(db, n) {
+    var fid = n.familyId;
+    if (!fid) return false;
+    n.familyId = ''; n.relation = ''; touch(n);
+    var rest = db.newcomers.filter(function (m) { return m.familyId === fid; });
+    if (rest.length === 1) { rest[0].familyId = ''; rest[0].relation = ''; touch(rest[0]); }
+    return true;
+  }
+  /* 가족 중 n보다 뒤에 있는 분(함께 가는 중)을 n의 단계로 함께 옮김. 정착으로 옮길 때는 목장도 같이 */
+  function familyBehind(db, n) {
+    var i = stageIndex(n.stage);
+    return familyOf(db, n).filter(function (m) { return m.status === 'active' && stageIndex(m.stage) < i; });
+  }
+  function advanceFamily(db, n, by) {
+    var moved = [];
+    familyBehind(db, n).forEach(function (m) {
+      if (n.stage === 'settled' && !m.mokjang && n.mokjang) m.mokjang = n.mokjang;
+      if (setStage(m, n.stage, by)) moved.push(m);
+    });
+    return moved;
+  }
+
+  /* ------------------------------------------------------- 등록 달별 정착률 */
+  /* "3달 안 정착" = 처음 오신 날부터 석 달 안에 정착 단계에 들어감.
+     그 달에 오신 분 모두가 석 달을 채운 달(달 마지막 날 + 3달 ≤ 오늘)만 비율을 냄. 아니면 "아직 이름" */
+  var SETTLE_MONTHS = 3;
+  function settledWithin(n, months) {
+    var s = dayOf(settledAt(n));
+    return !!s && s <= addMonths(dayOf(n.registeredAt), months || SETTLE_MONTHS);
+  }
+  function monthEnd(key) { var y = +key.slice(0, 4), m = +key.slice(5, 7); return isoOf(new Date(y, m, 0)); }
+  function cohortSettlement(db, o) {
+    o = o || {};
+    var today = todayISO(), months = o.months || 12, M = o.within || SETTLE_MONTHS;
+    var from = addMonths(today.slice(0, 8) + '01', -(months - 1));
+    var m = {};
+    db.newcomers.forEach(function (n) {
+      var d = dayOf(n.registeredAt);
+      if (!d || d < from || d > today) return;
+      var k = d.slice(0, 7);
+      var r = m[k] || (m[k] = { key: k, total: 0, settled: 0, settledNow: 0 });
+      r.total++;
+      if (settledWithin(n, M)) r.settled++;
+      if (settledAt(n)) r.settledNow++;
+    });
+    return Object.keys(m).sort().map(function (k) {
+      var r = m[k];
+      r.label = Number(k.slice(0, 4)) + '년 ' + Number(k.slice(5)) + '월';
+      r.short = Number(k.slice(5)) + '월';
+      r.mature = addMonths(monthEnd(k), M) <= today;
+      r.rate = r.mature && r.total ? Math.round(r.settled / r.total * 100) : null;
+      return r;
+    });
+  }
+  /* 방문 경로별: 석 달을 채운 분만 셈. 아직 석 달이 안 된 분 수는 young으로 */
+  function settleBySource(db, o) {
+    o = o || {};
+    var today = todayISO(), M = o.within || SETTLE_MONTHS, m = {}, young = 0, total = 0, settled = 0;
+    db.newcomers.forEach(function (n) {
+      var d = dayOf(n.registeredAt);
+      if (!d) return;
+      if (addMonths(d, M) > today) { young++; return; }
+      var k = n.source || '(정하지 않음)';
+      var r = m[k] || (m[k] = { key: k, total: 0, settled: 0 });
+      r.total++; total++;
+      if (settledWithin(n, M)) { r.settled++; settled++; }
+    });
+    var rows = Object.keys(m).map(function (k) { var r = m[k]; r.rate = Math.round(r.settled / r.total * 100); return r; })
+      .sort(function (a, b) { return b.total - a.total || (a.key < b.key ? -1 : 1); });
+    return { rows: rows, young: young, total: total, settled: settled, rate: total ? Math.round(settled / total * 100) : null };
+  }
+
   /* ------------------------------------------------------------- 문구 */
   function fill(tpl, vars) { return str(tpl).replace(/\{([^}]+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; }); }
   function templateVars(db, n) {
@@ -609,13 +873,19 @@
     deptLabel: deptLabel, phoneDigits: phoneDigits,
     emptyDB: emptyDB, normalize: normalize, normalizeNewcomer: normalizeNewcomer, normalizeVisit: normalizeVisit,
     hasSuccessfulContact: hasSuccessfulContact, hasSuccessfulVisit: hasSuccessfulVisit, eduDone: eduDone, settleChecks: settleChecks,
-    setStage: setStage, logActivity: logActivity, toggleEducation: toggleEducation, eduSchedule: eduSchedule,
+    setStage: setStage, logActivity: logActivity, logActivityFamily: logActivityFamily, toggleEducation: toggleEducation, eduSchedule: eduSchedule,
     isSnoozed: isSnoozed, computeAlerts: computeAlerts, alertsFor: alertsFor, recommend: recommend, nextStep: nextStep,
     computeFunnel: computeFunnel, computeStats: computeStats, rangeOf: rangeOf, inRange: inRange, firstContactHours: firstContactHours, settledAt: settledAt,
     filterNewcomers: filterNewcomers, sortNewcomers: sortNewcomers, visitBucket: visitBucket, visitsFor: visitsFor, sortVisits: sortVisits,
     barnabasList: barnabasList, mokjangList: mokjangList, visitorList: visitorList, hospitalList: hospitalList,
     newNewcomer: newNewcomer, samePerson: samePerson, mergeDB: mergeDB,
     recentSundays: recentSundays, attended: attended, toggleAttendance: toggleAttendance, missedInRow: missedInRow, attendanceOf: attendanceOf, settleCheck: settleCheck, eduThisSunday: eduThisSunday, newVisit: newVisit, completeVisit: completeVisit, reopenVisit: reopenVisit,
-    fill: fill, templateVars: templateVars
+    fill: fill, templateVars: templateVars,
+    RELATIONS: RELATIONS, ATTEMPT_TYPES: ATTEMPT_TYPES, PLAN: PLAN, PLAN_KEYS: PLAN_KEYS, SETTLE_MONTHS: SETTLE_MONTHS, addMonths: addMonths,
+    isReached: isReached, isAttempt: isAttempt, contactAttempts: contactAttempts, attemptSummary: attemptSummary, removeTimeline: removeTimeline,
+    firstWeekPlan: firstWeekPlan, togglePlan: togglePlan, planProgress: planProgress, showPlan: showPlan,
+    snoozeReturned: snoozeReturned, snoozeNewcomer: snoozeNewcomer, clearSnooze: clearSnooze, snoozeUntilOf: snoozeUntilOf, snoozedList: snoozedList, snoozeNote: snoozeNote,
+    familyOf: familyOf, newFamily: newFamily, linkFamily: linkFamily, unlinkFamily: unlinkFamily, familyBehind: familyBehind, advanceFamily: advanceFamily,
+    settledWithin: settledWithin, cohortSettlement: cohortSettlement, settleBySource: settleBySource
   });
 })(typeof window !== 'undefined' ? window : globalThis);

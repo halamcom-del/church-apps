@@ -1,5 +1,5 @@
 /* =========================================================================
-   목장 수첩 2.1 — 샘플 데이터 (모든 교회·인물·기록은 가상입니다)
+   목장 수첩 2.3 — 샘플 데이터 (모든 교회·인물·기록은 가상입니다)
    날짜는 "오늘"을 기준으로 계산해서 언제 열어도 살아 있는 예시가 됩니다.
    ========================================================================= */
 (function (root) {
@@ -43,6 +43,10 @@
     var m = function (n) { return MJ.byId(d.members, id[n]); };
     m('한지우').steps = { visit: MJ.addDays(T, -30), call: MJ.addDays(T, -27), second: MJ.addDays(T, -23), class: '', settled: '' };
     m('김도현').steps = { visit: MJ.addDays(T, -16), call: '', second: '', class: '', settled: '' };
+    /* 2.3 특별한 날: 세례일·추모일·기타 */
+    m('오세훈').baptism = '2010-' + mdFromToday(2);
+    m('최민아').days = [{ id: 'd_s1', kind: 'memorial', label: '어머님 기일', md: mdFromToday(9) }];
+    m('박서윤').days = [{ id: 'd_s2', kind: 'other', label: '큰아이 수능', md: mdFromToday(12) }];
     m('정하늘').steps = { visit: MJ.addDays(T, -120), call: MJ.addDays(T, -118), second: MJ.addDays(T, -113), class: MJ.addDays(T, -90), settled: MJ.addDays(T, -34) };
 
     var base = MJ.lastWeekdayISO(3);
@@ -81,7 +85,7 @@
       return {
         id: 'mt_s' + i, groupId: g1.id, date: MJ.addDays(base, -7 * i), title: p[0], passage: p[1], summary: p[2], notes: notes[i],
         questions: i === 0 ? '1. 요즘 내가 "머물러" 있는 자리는 어디인가요?\n2. 이번 주에 한 사람에게 머무는 시간을 낸다면 누구인가요?' : '',
-        attend: att,
+        attend: att, notesSensitive: i === 2,
         visitors: i === 0 ? [{ id: 'vs1', name: '문서연', note: '한지우 지인', memberId: '' }] : [],
         nextWeek: i === 0 ? [
           { id: 't1', text: '서미경 자매님 진료 결과 확인', done: false },
@@ -110,7 +114,7 @@
       var mt = d.meetings[x[0]];
       return { id: 'p_s' + i, groupId: g1.id, memberId: id[x[1]], meetingId: mt.id, date: mt.date, text: x[2], answered: !!x[3],
         answeredAt: x[3] ? MJ.addDays(mt.date, 6) : '', answerNote: x[4], prayedCount: x[5],
-        lastPrayedAt: x[5] ? MJ.addDays(T, -x[5]) : '', createdAt: new Date().toISOString() };
+        lastPrayedAt: x[5] ? MJ.addDays(T, -x[5]) : '', sensitive: x[1] === '서미경', createdAt: new Date().toISOString() };
     });
 
     var V = [
@@ -123,7 +127,20 @@
     ];
     d.visits = V.map(function (v, i) {
       return { id: 'v_s' + i, groupId: g1.id, memberId: id[v[0]], date: MJ.addDays(T, v[1]), type: v[2], summary: v[3], followUp: v[4],
-        dueDate: v[5], done: v[6], planned: v[7], createdAt: new Date().toISOString() };
+        dueDate: v[5], done: v[6], planned: v[7], sensitive: i === 0, createdAt: new Date().toISOString() };
+    });
+
+    /* 2.3 VIP(태신자) — 모두 가상 인물 */
+    var VP = [
+      ['vip_s1', '문서연', '한지우 님 지인', '한지우', 'invite', '010-0000-0021', '첫 모임에 함께 옴. 아이 둘 키우는 중.', [[-35, 'serve', '한지우 님과 함께 커피 대접'], [-21, 'pray', '마음이 열리도록 목장이 함께 기도'], [MJ.daysBetween(T, base), 'share', '이번 모임에 함께 와서 나눔에 참여', 'mt_s0']]],
+      ['vip_s2', '강태오', '이준호 님 직장 동료', '이준호', 'pray', '', '최근 가족 일로 힘든 시기.', [[-10, 'pray', '이준호 님이 점심 때 안부를 물음']]],
+      ['vip_s3', '임수정', '박서윤 님 이웃', '박서윤', 'meet', '010-0000-0022', '', [[-30, 'serve', '김장 김치 나눔']]],
+      ['vip_s4', '배진우', '오세훈 님 거래처 대표', '오세훈', 'worship', '010-0000-0023', '주일 2부 예배에 두 번 옴.', [[-6, 'serve', '예배 뒤 점심 함께']]]
+    ];
+    d.vips = VP.map(function (v) {
+      return { id: v[0], groupId: g1.id, name: v[1], relation: v[2], memberId: id[v[3]], stage: v[4], phone: v[5], note: v[6], joinedMemberId: '',
+        log: v[7].map(function (l, j) { return { id: v[0] + '_l' + j, date: MJ.addDays(T, l[0]), kind: l[1], text: l[2], meetingId: l[3] || '' }; }),
+        createdAt: MJ.addDays(T, -60) + 'T09:00:00.000Z' };
     });
     return d;
   }

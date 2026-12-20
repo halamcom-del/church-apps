@@ -627,3 +627,62 @@ button.nc-step:hover { background: color-mix(in srgb, var(--season) 8%, var(--su
   .print-plan .lc { width: 8pt; height: 8pt; margin-right: 4pt; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .print-plan tr { break-inside: avoid; }
 }
+
+/* =========================================================================
+   5호 1.1 — 거꾸로 세는 준비 일정 · 예배 순서 · 연속 강해 나누기
+   ========================================================================= */
+.prep-row { gap: var(--s3); }
+.prep-row .pr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.prep-row .pr-main small { font-size: var(--t-xs); color: var(--ink-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+.check-row.prep-row:has(input:checked) .pr-main small { text-decoration: none; }
+.prep-row.overdue .pr-main > span { color: var(--st-urgent); font-weight: 700; }
+.prep-row.overdue .pr-main small { color: var(--st-urgent); }
+.prep-row.due-today .pr-main > span { color: var(--st-due); font-weight: 700; }
+.tag.late-tag { background: var(--st-urgent-bg); color: var(--st-urgent); flex: 0 0 auto; }
+.tag.today-tag { background: var(--st-due-bg); color: var(--st-due); flex: 0 0 auto; }
+.prep-hint { padding: var(--s2) 0 var(--s3); }
+
+.ord-start { display: flex; flex-direction: column; gap: var(--s2); }
+.ord-start .btn { justify-content: flex-start; min-height: 52px; }
+.ord-start .btn small { font-weight: 600; opacity: .75; margin-left: 4px; }
+.ord-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+.ord-row { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--r-sm); background: var(--surface-2); }
+.ord-row.k-sermon { box-shadow: inset 4px 0 0 var(--season); }
+.ord-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ord-no { width: 26px; flex: 0 0 auto; text-align: center; font-weight: 780; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ord-kind { flex: 1 1 8em; min-width: 8em; }
+.ord-num { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
+.ord-num .input { width: 4.6em; text-align: center; font-weight: 760; font-variant-numeric: tabular-nums; }
+.ord-move { display: flex; flex: 0 0 auto; margin-left: auto; }
+.ord-move .icon-btn { width: 40px; height: 40px; color: var(--ink-2); }
+.ord-move .icon-btn:disabled { opacity: .3; }
+.ord-bot { display: grid; grid-template-columns: 1.4fr 1fr; gap: 6px; padding-left: 32px; }
+@media (max-width: 479px) { .ord-bot { grid-template-columns: 1fr; } .ord-kind { font-size: var(--t-sm); } }
+.ord-tools { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ord-tools .btn { flex: 1; }
+.ord-warn { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-sm); background: var(--st-due-bg); font-size: var(--t-sm); line-height: 1.55; }
+.ord-warn > .i { color: var(--st-due); margin-top: 3px; flex: 0 0 auto; }
+.ord-warn ul { margin: 4px 0 0; padding-left: 18px; }
+.ord-warn a { color: var(--ink); font-weight: 650; }
+
+.hymn-counts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.hymn-counts li { display: flex; align-items: baseline; gap: 8px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--surface-2); }
+.hymn-counts b { font-size: var(--t-md); font-variant-numeric: tabular-nums; }
+.hymn-counts span { font-weight: 700; color: var(--season); }
+:root[data-theme="dark"] .hymn-counts span { color: var(--season-tint); }
+.hymn-counts small { margin-left: auto; font-size: var(--t-xs); color: var(--ink-3); }
+
+.expo-range { display: flex; align-items: center; gap: 6px; }
+.expo-range .input { flex: 1; min-width: 0; text-align: center; }
+.expo-preview { margin-top: var(--s3); padding: var(--s3); border-radius: var(--r-sm); background: var(--surface-2); }
+.expo-sum { font-size: var(--t-md); margin-bottom: 6px; }
+.expo-list { list-style: none; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; }
+.expo-list li { display: flex; gap: var(--s3); align-items: baseline; min-height: 36px; padding: 6px 2px; border-top: 1px solid var(--line); font-size: var(--t-sm); }
+.expo-list li > span { width: 64px; flex: 0 0 auto; color: var(--ink-3); font-variant-numeric: tabular-nums; font-weight: 650; }
+.expo-list li.skip { color: var(--ink-3); }
+.expo-list li.skip s { text-decoration: none; font-weight: 700; color: var(--st-due); white-space: nowrap; }
+.warn-text { color: var(--st-due); }
+@media print {
+  .print-plan .order-table td { font-size: 9.5pt; }
+}
+.ord-warn-box:empty { display: none; }

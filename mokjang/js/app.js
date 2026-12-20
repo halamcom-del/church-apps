@@ -1,10 +1,10 @@
 /* =========================================================================
-   목장 수첩 2.0 — app (상태 · 라우터 · 이벤트 · 시트 · 기도 모드 · 잠금 · PWA)
+   목장 수첩 2.3 — app (상태 · 라우터 · 이벤트 · 시트 · 기도 모드 · 잠금 · PWA)
    ========================================================================= */
 (function (root) {
   'use strict';
   var MJ = root.MJ, esc = MJ.esc, I = MJ.icon, V = MJ.Views;
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   var APP_COLOR = { band: '#2F6B45', tint: '#7FC49A', soft: '#E3F0E8' };
   var GROUP_KEY = 'mokjang-notebook.group';
 
@@ -94,6 +94,11 @@
       if (!m) return go('#/members');
       if (m.groupId !== App.ui.groupId) setGroup(m.groupId, true);
       html = V.memberDetail(m);
+    } else if (r.name === 'vip') {
+      var vp = MJ.byId(db.vips, r.id);
+      if (!vp) return go('#/vips');
+      if (vp.groupId !== App.ui.groupId) setGroup(vp.groupId, true);
+      html = V.vipDetail(vp);
     } else {
       var fn = V[r.name] || V.home;
       if (r.name === 'reports') prepReport();
@@ -159,6 +164,15 @@
   }
   App.confirm = confirmSheet;
 
+  /* 값과 이름이 다른 라디오 ({k, label}) */
+  function radiosKV(name, list, cur) {
+    return '<div class="chips" role="radiogroup">' + list.map(function (x) {
+      return '<label class="chip"><input type="radio" name="' + name + '" value="' + esc(x.k) + '"' + (x.k === cur ? ' checked' : '') + '><span>' + esc(x.label) + '</span></label>';
+    }).join('') + '</div>';
+  }
+  function sensRow(on, what) {
+    return '<label class="toggle-row sens-row"><span><b>' + I('lock', 'sm') + ' 민감한 내용으로 가리기</b><small>' + what + ' 카톡 요약·보고서·인쇄·AI 브리프·내보내는 파일에 나가지 않습니다</small></span><span class="switch"><input type="checkbox" name="sensitive"' + (on ? ' checked' : '') + '><span></span></span></label>';
+  }
   function radios(name, list, cur) {
     return '<div class="chips" role="radiogroup">' + list.map(function (v) {
       return '<label class="chip"><input type="radio" name="' + name + '" value="' + esc(v) + '"' + (v === cur ? ' checked' : '') + '><span>' + esc(v) + '</span></label>';
@@ -177,7 +191,8 @@
       V.field(planned ? '계획 메모' : '나눈 이야기', '<textarea class="textarea" name="summary" rows="3" placeholder="' + (planned ? '무엇을 위해 만나나요?' : '안부, 기도 부탁, 기억할 일') + '">' + esc(v ? v.summary : '') + '</textarea>') +
       (planned ? '' : '<div class="row2">' + V.field('후속 조치 (선택)', '<input class="input" name="followUp" placeholder="예: 진료 결과 확인" value="' + esc(v ? v.followUp : '') + '">') +
         V.field('기한', '<input class="input" type="date" name="dueDate" value="' + esc(v ? v.dueDate : '') + '">') + '</div>') +
-      (v && (v.followUp || planned) ? '<label class="toggle-row"><span><b>' + (planned ? '취소·완료 처리' : '후속 조치 완료') + '</b></span><span class="switch"><input type="checkbox" name="done"' + (v.done ? ' checked' : '') + '><span></span></span></label>' : '');
+      (v && (v.followUp || planned) ? '<label class="toggle-row"><span><b>' + (planned ? '취소·완료 처리' : '후속 조치 완료') + '</b></span><span class="switch"><input type="checkbox" name="done"' + (v.done ? ' checked' : '') + '><span></span></span></label>' : '') +
+      sensRow(v && v.sensitive, '켜 두면 이 기록은');
     var extra = v ? ((planned ? '<button class="btn" type="button" data-sheet-act="visit-done" data-id="' + esc(v.id) + '">' + I('check') + '다녀왔어요 — 기록으로 바꾸기</button>' : '') +
       '<button class="btn danger" type="button" data-sheet-act="visit-del" data-id="' + esc(v.id) + '">' + I('trash') + '삭제</button>') : '';
     openSheet(title, body, function (f) {
@@ -185,6 +200,7 @@
       o.memberId = f.memberId || ''; o.type = f.type || '심방'; o.date = f.date || MJ.todayISO(); o.summary = (f.summary || '').trim();
       if (!planned) { o.followUp = (f.followUp || '').trim(); o.dueDate = f.dueDate || ''; }
       if ('done' in f) o.done = !!f.done;
+      o.sensitive = !!f.sensitive;
       if (!v) App.db.visits.push(o);
       save(); refresh();
       toast(v ? '고쳤습니다' : planned ? '심방 예정을 추가했습니다' : '기록했습니다');
@@ -197,13 +213,14 @@
     var p = opt.prayer;
     var body = V.field('누구의 기도제목', '<select class="select" name="memberId">' + V.memberOptions(g.id, p ? p.memberId : (opt.memberId || ''), '목장 전체') + '</select>') +
       V.field('기도제목', '<textarea class="textarea" name="text" rows="3" placeholder="예: 이직 결과를 기다립니다"' + (p ? '' : ' autofocus') + '>' + esc(p ? p.text : '') + '</textarea>') +
+      sensRow(p && p.sensitive, '켜 두면 이 기도제목은') +
       (p ? '<label class="toggle-row"><span><b>응답되었어요</b><small>' + (p.prayedCount ? p.prayedCount + '번 함께 기도했습니다' : '') + '</small></span><span class="switch"><input type="checkbox" name="answered"' + (p.answered ? ' checked' : '') + '><span></span></span></label>' +
         V.field('어떻게 응답되었나요', '<textarea class="textarea" name="answerNote" rows="2" placeholder="감사의 기록">' + esc(p.answerNote) + '</textarea>') : '');
     var extra = p ? '<button class="btn danger" type="button" data-sheet-act="prayer-del" data-id="' + esc(p.id) + '">' + I('trash') + '삭제</button>' : '';
     openSheet(p ? '기도제목' : '기도제목 추가', body, function (f) {
       if (!(f.text || '').trim()) { toast('기도제목을 적어 주세요'); return false; }
       var o = p || { id: MJ.uid('p'), groupId: g.id, meetingId: '', date: MJ.todayISO(), answered: false, answeredAt: '', answerNote: '', prayedCount: 0, lastPrayedAt: '', createdAt: MJ.now().toISOString() };
-      o.memberId = f.memberId || ''; o.text = f.text.trim();
+      o.memberId = f.memberId || ''; o.text = f.text.trim(); o.sensitive = !!f.sensitive;
       if (p) {
         if (f.answered && !o.answered) o.answeredAt = MJ.todayISO();
         if (!f.answered) o.answeredAt = '';
@@ -226,7 +243,7 @@
     var key = opt.tpl || (m ? 'absent' : 'reminder');
     var keys = m ? ['absent', 'birthday', 'welcome'] : ['reminder'];
     if (m && keys.indexOf(key) < 0 && MJ.TEMPLATE_LABELS[key]) keys.push(key);
-    function text(k) { return MJ.fill(App.db.settings.templates[k], MJ.templateVars(App.db, g, m, mt)); }
+    function text(k) { return MJ.fill(App.db.settings.templates[k], MJ.templateVars(App.db, g, m, mt, m ? MJ.dayVars(m, k, opt.day) : null)); }
     var body = (keys.length > 1 ? '<div class="seg" role="group">' + keys.map(function (k) { return '<button type="button" data-sheet-act="tpl" data-v="' + k + '" aria-pressed="' + (k === key) + '">' + MJ.TEMPLATE_LABELS[k] + '</button>'; }).join('') + '</div>' : '') +
       '<textarea class="textarea" name="msg" rows="6" id="msg-text">' + esc(text(key)) + '</textarea>' +
       (m ? '<label class="toggle-row"><span><b>보낸 뒤 연락 기록 남기기</b><small>홈의 "챙길 사람"에서 빠지고 마지막 연락일이 오늘로 바뀝니다</small></span><span class="switch"><input type="checkbox" id="msg-log" checked><span></span></span></label>' : '') +
@@ -258,7 +275,7 @@
     var body = '<p class="confirm-text">' + (kind === 'reminder' ? '모임 안내를 ' : '오늘 챙길 분 ') + ok.length + '명께 보냅니다. 이름 옆 "보내기"를 누르면 그분 이름이 들어간 문자 창이 열립니다. 보내고 돌아와 다음 분을 누르세요.</p>' +
       (kind === 'reminder'
         ? V.field('문구 (모임 안내)', '<textarea class="textarea" rows="4" id="bulk-tpl">' + esc(db.settings.templates.reminder) + '</textarea>') + '<p class="hint">{이름} {요일} {시간} {장소} {본문}은 알맞게 바뀝니다. 모임 안내는 연락 기록을 남기지 않습니다.</p>'
-        : '<p class="hint">사람마다 맞는 문구(결석 안부·생일 축하·새가족 환영·정착 안부)가 들어가고, 보낸 분은 연락 기록이 남습니다.</p>') +
+        : '<p class="hint">사람마다 맞는 문구(결석 안부·생일 축하·새가족 환영·정착 안부·기념일 축하·추모일 위로)가 들어가고, 보낸 분은 연락 기록이 남습니다.</p>') +
       '<ul class="list panel bulk-list">' + ok.map(function (x) {
         var m = x.member;
         return '<li class="item">' + V.av(m) + '<span class="main"><span class="title">' + esc(m.name) + (x.tag ? ' ' + V.tagFor({ level: x.level, tag: x.tag }) : '') + '</span><span class="meta">' + esc(kind === 'reminder' ? m.phone : MJ.TEMPLATE_LABELS[x.tpl] + ' · ' + m.phone) + '</span></span>' +
@@ -272,7 +289,7 @@
     var db = App.db, m = MJ.byId(db.members, el.getAttribute('data-id')), key = el.getAttribute('data-tpl');
     if (!m || !bulkCtx) return;
     var tpl = key === 'reminder' ? (($('#bulk-tpl') || {}).value || db.settings.templates.reminder) : db.settings.templates[key];
-    var text = MJ.fill(tpl, MJ.templateVars(db, bulkCtx.g, m, bulkCtx.mt));
+    var text = MJ.fill(tpl, MJ.templateVars(db, bulkCtx.g, m, bulkCtx.mt, MJ.dayVars(m, key)));
     if (key !== 'reminder') {
       db.visits.push({ id: MJ.uid('v'), groupId: m.groupId, memberId: m.id, date: MJ.todayISO(), type: '문자', summary: MJ.TEMPLATE_LABELS[key] + ' 메시지', followUp: '', dueDate: '', done: false, planned: false, createdAt: MJ.now().toISOString() });
       save();
@@ -280,6 +297,68 @@
     el.closest('li').classList.add('sent');
     el.innerHTML = I('check', 'sm') + '보냄';
     location.href = MJ.smsHref(m.phone, text);
+  }
+
+  /* ---------------------------------------------------------------- 2.3 VIP(태신자) */
+  function vipSheet() {
+    var g = App.curGroup(); if (!g) return;
+    var body = V.field('이름', '<input class="input" name="name" autofocus autocomplete="off" placeholder="이름">') +
+      V.field('관계', '<input class="input" name="relation" placeholder="예: 박서윤 님 직장 동료, 이웃">') +
+      '<div class="row2">' + V.field('연결된 목원', '<select class="select" name="memberId">' + V.memberOptions(g.id, '', '없음') + '</select>') +
+      V.field('연락처 (선택)', '<input class="input" name="phone" type="tel" inputmode="tel" placeholder="010-0000-0000">') + '</div>' +
+      '<div class="field"><span>지금 어디쯤</span>' + radiosKV('stage', MJ.VIP_STAGES.slice(0, 4), 'pray') + '</div>' +
+      '<p class="hint">' + I('lock', 'sm') + ' VIP의 관계·메모·기록은 이 기기에만 남고, 보고서에는 이름과 단계만 나갑니다.</p>';
+    openSheet('VIP(태신자) 추가', body, function (f) {
+      var name = (f.name || '').trim();
+      if (!name) { toast('이름을 적어 주세요'); return false; }
+      var v = MJ.normalize({ groups: App.db.groups, members: App.db.members, vips: [{ groupId: g.id, name: name, relation: (f.relation || '').trim(), memberId: f.memberId, phone: (f.phone || '').trim(), stage: f.stage }] }).vips[0];
+      v.log = [];
+      App.db.vips.push(v); save();
+      toast(name + '님을 VIP 명단에 올렸습니다');
+      go('#/vip/' + v.id);
+    }, { ok: '추가' });
+  }
+  function vipLogSheet(v, kind, meetingId, entry) {
+    var mt = meetingId ? MJ.byId(App.db.meetings, meetingId) : null;
+    var k = entry ? entry.kind : (kind || 'serve');
+    var body = '<div class="field"><span>무엇을</span>' + radiosKV('kind', MJ.VIP_LOG_KINDS, k) + '</div>' +
+      V.field('날짜', '<input class="input" type="date" name="date" value="' + esc(entry ? entry.date : (mt ? mt.date : MJ.todayISO())) + '">') +
+      V.field('내용', '<textarea class="textarea" name="text" rows="3" autofocus placeholder="' + (k === 'pray' ? '예: 가족의 건강을 위해 목장이 함께 기도' : k === 'share' ? '예: 이번 주 식사 초대에 응함' : '예: 반찬 나눔, 병원 동행, 커피 한 잔') + '">' + esc(entry ? entry.text : '') + '</textarea>') +
+      '<p class="hint">' + I('lock', 'sm') + ' 이 내용은 이 기기에만 남고 보고서·카톡에 나가지 않습니다.</p>';
+    var extra = entry ? '<button class="btn danger" type="button" data-sheet-act="vip-log-del" data-id="' + esc(v.id) + '" data-sub="' + esc(entry.id) + '">' + I('trash') + '삭제</button>' : '';
+    openSheet(esc(v.name) + '님 ' + (entry ? '기록' : '기록 남기기'), body, function (f) {
+      var o = entry || { id: MJ.uid('vl'), meetingId: mt ? mt.id : '' };
+      o.kind = f.kind || k; o.date = f.date || MJ.todayISO(); o.text = (f.text || '').trim();
+      if (!o.text && o.kind !== 'share') { toast('내용을 적어 주세요'); return false; }
+      if (!entry) v.log.push(o);
+      save(); refresh(); toast(entry ? '고쳤습니다' : '기록했습니다');
+    }, { extra: extra });
+  }
+  function offerVipConvert(v) {
+    confirmSheet('목원으로 등록', esc(v.name) + '님이 등록하셨군요! 새가족 목원으로 옮길까요?<br><small>정착 단계는 "첫 방문"부터 시작되고, VIP 메모는 목원의 비공개 메모로 옮겨집니다. VIP 기록은 그대로 남습니다.</small>', '목원으로 등록').then(function (ok) {
+      if (!ok) { refresh(); return; }
+      var snap = snapshot();
+      var m = MJ.vipToMember(App.db, v);
+      flush(); refresh();
+      toast(m.name + '님을 새가족 목원으로 등록했습니다', '되돌리기', function () { restoreSnap(snap); });
+    });
+  }
+
+  /* ---------------------------------------------------------------- 2.3 특별한 날 (추모일·기타) */
+  function daySheet(m, day) {
+    var body = '<div class="field"><span>종류</span>' + radiosKV('kind', MJ.DAY_KINDS, day ? day.kind : 'memorial') + '</div>' +
+      V.field('이름', '<input class="input" name="label" value="' + esc(day ? day.label : '') + '" placeholder="예: 어머님 기일, 자녀 수능" autofocus>') +
+      V.field('날짜 (월-일, 양력)', '<input class="input" name="md" inputmode="numeric" value="' + esc(day ? day.md : '') + '" placeholder="03-14">') +
+      '<p class="hint">음력 기일은 그해 양력 날짜로 적어 주세요. 추모일에는 축하 대신 조용한 위로·안부 문구가 준비됩니다.</p>';
+    var extra = day ? '<button class="btn danger" type="button" data-sheet-act="day-del" data-id="' + esc(m.id) + '" data-sub="' + esc(day.id) + '">' + I('trash') + '삭제</button>' : '';
+    openSheet(esc(m.name) + '님 ' + (day ? '특별한 날' : '특별한 날 추가'), body, function (f) {
+      var md = MJ.mdNorm(f.md);
+      if (!md) { toast('날짜를 월-일로 적어 주세요 (예: 03-14)'); return false; }
+      var o = day || { id: MJ.uid('d') };
+      o.kind = f.kind === 'other' ? 'other' : 'memorial'; o.label = (f.label || '').trim(); o.md = md;
+      if (!day) { m.days = m.days || []; m.days.push(o); }
+      save(); refresh(); toast(day ? '고쳤습니다' : '특별한 날을 넣었습니다');
+    }, { extra: extra });
   }
 
   /* ---------------------------------------------------------------- 얼굴 사진 */
@@ -630,7 +709,7 @@
       case 'new-member': newMemberSheet(); break;
       case 'open-member': go('#/member/' + id); break;
       case 'member-filter': App.ui.memberFilter = d.v; refresh(); break;
-      case 'message': messageSheet({ memberId: id, tpl: d.tpl }); break;
+      case 'message': messageSheet({ memberId: id, tpl: d.tpl, day: d.day }); break;
       case 'bulk-msg': bulkSheet(d.v, id); break;
       case 'photo': { var mp = MJ.byId(db.members, id); if (mp) pickPhoto(mp); break; }
       case 'task-toggle': {
@@ -639,6 +718,43 @@
         break;
       }
       case 'log-contact': visitSheet({ memberId: id }); break;
+      case 'toggle-sensitive': {
+        var ps = MJ.byId(db.prayers, id); if (!ps) return;
+        ps.sensitive = !ps.sensitive; save(); refresh();
+        toast(ps.sensitive ? '민감으로 가렸습니다. 카톡·보고서에 나가지 않습니다' : '가리기를 풀었습니다');
+        break;
+      }
+      case 'new-vip': vipSheet(); break;
+      case 'open-vip': go('#/vip/' + id); break;
+      case 'vip-stage': {
+        var vs1 = MJ.byId(db.vips, id); if (!vs1) return;
+        vs1.stage = d.v; save(); refresh();
+        if (d.v === 'joined' && !(vs1.joinedMemberId && MJ.byId(db.members, vs1.joinedMemberId))) offerVipConvert(vs1);
+        else toast('"' + MJ.vipStageLabel(d.v) + '" 단계로 바꿨습니다');
+        break;
+      }
+      case 'vip-convert': { var vc = MJ.byId(db.vips, id); if (vc) offerVipConvert(vc); break; }
+      case 'vip-log': { var vl = MJ.byId(db.vips, id); if (vl) vipLogSheet(vl, d.kind, d.mt); break; }
+      case 'vip-log-edit': {
+        var ve = MJ.byId(db.vips, id); if (!ve) return;
+        var le = ve.log.filter(function (l) { return l.id === d.sub; })[0];
+        if (le) vipLogSheet(ve, le.kind, le.meetingId, le);
+        break;
+      }
+      case 'del-vip': {
+        var vd = MJ.byId(db.vips, id); if (!vd) return;
+        confirmSheet('VIP 삭제', esc(vd.name) + '님을 VIP 명단에서 지웁니다. 섬긴 일과 기도 기록도 함께 지워집니다.', '삭제', true).then(function (ok) {
+          if (!ok) return;
+          deleteWithUndo(vd.name + '님을 명단에서 지웠습니다', function () { db.vips = db.vips.filter(function (x) { return x.id !== id; }); go('#/vips'); });
+        }); break;
+      }
+      case 'add-day': { var md0 = MJ.byId(db.members, id); if (md0) daySheet(md0); break; }
+      case 'edit-day': {
+        var md1 = MJ.byId(db.members, id); if (!md1) return;
+        var dd = (md1.days || []).filter(function (x) { return x.id === d.sub; })[0];
+        if (dd) daySheet(md1, dd);
+        break;
+      }
       case 'plan-visit': visitSheet({ planned: true }); break;
       case 'edit-visit': { var v0 = MJ.byId(db.visits, id); if (v0) { if (v0.groupId !== App.ui.groupId) setGroup(v0.groupId, true); visitSheet({ visit: v0 }); } break; }
       case 'add-prayer': prayerSheet({ memberId: id }); break;
@@ -654,6 +770,7 @@
             db.meetings.forEach(function (mtx) { delete mtx.attend[id]; mtx.visitors.forEach(function (v) { if (v.memberId === id) v.memberId = ''; }); });
             db.prayers.forEach(function (p) { if (p.memberId === id) p.memberId = ''; });
             db.visits.forEach(function (v) { if (v.memberId === id) v.memberId = ''; });
+            db.vips.forEach(function (v) { if (v.memberId === id) v.memberId = ''; if (v.joinedMemberId === id) v.joinedMemberId = ''; });
             go('#/members');
           });
         }); break;
@@ -692,7 +809,7 @@
         (db.members.length ? confirmSheet('샘플 데이터', '지금 기록을 가상의 샘플 기록으로 바꿉니다. (아래 "되돌리기"로 복구할 수 있습니다)', '샘플 불러오기') : Promise.resolve(true)).then(function (ok) {
           if (!ok) return;
           var snap = snapshot(), lock = db.settings.lock;
-          App.db = MJ.Sample.build(); App.db.settings.lock = lock; App.ui.groupId = App.db.groups[0].id;
+          App.db = MJ.normalize(MJ.Sample.build()); App.db.settings.lock = lock; App.ui.groupId = App.db.groups[0].id;
           flush(); applyLook(); go('#/');
           toast('샘플을 불러왔습니다 (가상 인물)', '되돌리기', function () { restoreSnap(snap); });
         }); break;
@@ -732,13 +849,23 @@
       }
       case 'visit-del': closeSheet(); deleteWithUndo('기록을 삭제했습니다', function () { db.visits = db.visits.filter(function (v) { return v.id !== id; }); refresh(); }); break;
       case 'visit-done': { var v = MJ.byId(db.visits, id); v.planned = false; v.date = MJ.todayISO(); closeSheet(); save(); visitSheet({ visit: v }); break; }
+      case 'vip-log-del': {
+        var vx = MJ.byId(db.vips, id); closeSheet();
+        if (vx) deleteWithUndo('기록을 삭제했습니다', function () { vx.log = vx.log.filter(function (l) { return l.id !== el.getAttribute('data-sub'); }); refresh(); });
+        break;
+      }
+      case 'day-del': {
+        var mx = MJ.byId(db.members, id); closeSheet();
+        if (mx) deleteWithUndo('특별한 날을 지웠습니다', function () { mx.days = (mx.days || []).filter(function (x) { return x.id !== el.getAttribute('data-sub'); }); refresh(); });
+        break;
+      }
       case 'prayer-del': closeSheet(); deleteWithUndo('기도제목을 삭제했습니다', function () { db.prayers = db.prayers.filter(function (p) { return p.id !== id; }); refresh(); }); break;
       case 'group-del': {
         var g = MJ.byId(db.groups, id); closeSheet();
         confirmSheet('목장 삭제', esc(g.name) + '과(와) 그 목장의 목원·모임·기도·돌봄 기록을 모두 삭제합니다.', '삭제', true).then(function (ok) {
           if (!ok) return;
           deleteWithUndo(g.name + '을(를) 삭제했습니다', function () {
-            ['members', 'meetings', 'prayers', 'visits'].forEach(function (k) { db[k] = db[k].filter(function (x) { return x.groupId !== id; }); });
+            ['members', 'meetings', 'prayers', 'visits', 'vips'].forEach(function (k) { db[k] = db[k].filter(function (x) { return x.groupId !== id; }); });
             db.groups = db.groups.filter(function (x) { return x.id !== id; });
             App.ui.groupId = db.groups[0] ? db.groups[0].id : null; refresh();
           });
@@ -754,6 +881,7 @@
     if (kind === 'meeting') obj = MJ.byId(db.meetings, id);
     else if (kind === 'member') obj = MJ.byId(db.members, id);
     else if (kind === 'prayer') obj = MJ.byId(db.prayers, id);
+    else if (kind === 'vip') obj = MJ.byId(db.vips, id);
     else if (kind === 'settings') obj = db.settings;
     else if (kind === 'template') obj = db.settings.templates;
     else if (kind === 'visitor' || kind === 'task') {
@@ -885,6 +1013,6 @@
     });
   }
 
-  App._test = { createMeeting: createMeeting, applyBind: applyBind, prayNow: prayNow, doRestore: doRestore, refresh: refresh };
+  App._test = { createMeeting: createMeeting, applyBind: applyBind, prayNow: prayNow, doRestore: doRestore, refresh: refresh, offerVipConvert: offerVipConvert };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

@@ -1,10 +1,10 @@
 /* =========================================================================
-   새가족 돌봄 2.0 — app (상태 · 라우터 · 이벤트 · 시트 · 잠금 · 데스크 모드 · PWA)
+   새가족 돌봄 2.3 — app (상태 · 라우터 · 이벤트 · 시트 · 잠금 · 데스크 모드 · PWA)
    ========================================================================= */
 (function (root) {
   'use strict';
   var NC = root.NC, esc = NC.esc, I = NC.icon, V = NC.Views, R = NC.Reports;
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   var APP_COLOR = { band: '#23607A', tint: '#8EC3D6', soft: '#E2EFF4' };
   var WIDE_Q = '(min-width: 1100px)';
 
@@ -12,7 +12,7 @@
     VERSION: VERSION, db: NC.emptyDB(), season: null, seasonFixed: false, installPrompt: null, wide: false,
     ui: {
       allAlerts: false, installDismissed: false,
-      people: { q: '', stage: 'all', status: 'active', delayed: false, sort: 'urgent', view: 'list', barnabas: '' },
+      people: { q: '', stage: 'all', status: 'active', delayed: false, snoozed: false, sort: 'urgent', view: 'list', barnabas: '' },
       care: { tab: 'todo', type: 'all' },
       report: { range: 'month', withPrivate: false },
       desk: { thanks: '' },
@@ -88,7 +88,8 @@
       if (!n) return go('#/people');
       html = V.person(n);
     } else {
-      if (r.name === 'people' && r.q.stage) { App.ui.people.stage = NC.STAGE_KEYS.indexOf(r.q.stage) >= 0 ? r.q.stage : 'all'; App.ui.people.status = 'active'; }
+      if (r.name === 'people' && r.q.stage) { App.ui.people.stage = NC.STAGE_KEYS.indexOf(r.q.stage) >= 0 ? r.q.stage : 'all'; App.ui.people.status = 'active'; App.ui.people.snoozed = false; }
+      if (r.name === 'people' && r.q.snoozed) { App.ui.people.snoozed = true; App.ui.people.stage = 'all'; App.ui.people.status = 'active'; App.ui.people.delayed = false; App.ui.people.q = ''; history.replaceState(null, '', '#/people'); }
       var fn = V[r.name] || V.home;
       if (r.name === 'desk' && !db.settings.onboarded) fn = V.home;
       html = fn();
@@ -188,63 +189,167 @@
   }
 
   /* ---------------------------------------------------------------- 시트: 새가족 등록 */
+  /* 가족 줄 읽기: fam_name_0, fam_rel_0 … */
+  function famMembers(f) {
+    var out = [];
+    for (var i = 0; i < 12; i++) {
+      var nm = (f['fam_name_' + i] || '').trim();
+      if (!nm) continue;
+      out.push({ name: nm, relation: f['fam_rel_' + i] || '기타', phone: (f['fam_phone_' + i] || '').trim(), birthYear: (f['fam_by_' + i] || '').replace(/\D/g, '').slice(0, 4) });
+    }
+    return out;
+  }
+  function wireFamRows(d) {
+    var on = $('[name="famOn"]', d), box = $('.fam-rows', d);
+    if (!on || !box) return;
+    var sync = function () { box.hidden = !on.checked; if (on.checked) { var x = $('[name="fam_name_0"]', d); if (x && !x.value) x.focus(); } };
+    on.addEventListener('change', sync); box.hidden = !on.checked;
+  }
   function newNcSheet(pre) {
     pre = pre || {};
-    var body = F('이름 <em>*</em>', '<input class="input" name="name" autofocus autocomplete="off" placeholder="예: 홍길동, 김OO 가정" value="' + esc(pre.name || '') + '">') +
+    var body = F('이름 <em>*</em>', '<input class="input" name="name" autofocus autocomplete="off" placeholder="예: 홍길동" value="' + esc(pre.name || '') + '">') +
       '<div class="row2">' + F('연락처', '<input class="input" name="phone" type="tel" inputmode="tel" placeholder="010-0000-0000">') + F('처음 오신 날', '<input class="input" name="date" type="date" value="' + esc(NC.todayISO()) + '">') + '</div>' +
-      '<div class="field"><span>오신 경로</span>' + V.radios('source', NC.SOURCES, '') + '</div>' +
+      '<div class="field"><span>방문 경로</span>' + V.radios('source', NC.SOURCES, '') + '</div>' +
+      F('인도한 분 (있다면)', '<input class="input" name="referrer" list="dl-barnabas" autocomplete="off" placeholder="초대하거나 데려온 분 이름">') +
       '<div class="field"><span>신앙</span>' + V.radios('faith', NC.FAITHS, '') + '</div>' +
       F('오시게 된 계기', '<textarea class="textarea" name="whyCame" rows="2" placeholder="방문 동기 — 나중에 정착률 분석에 쓰입니다"></textarea>') +
       F('담당 바나바', '<input class="input" name="barnabas" list="dl-barnabas" placeholder="정하지 않았으면 비워 두세요">') +
-      '<div class="field"><span>자녀 교육부서</span>' + V.checks('childrenDept', NC.DEPTS) + '</div>' + V.datalists();
-    openSheet('새가족 등록', body, function (f) {
+      '<div class="field"><span>자녀 교육부서</span>' + V.checks('childrenDept', NC.DEPTS) + '</div>' +
+      '<label class="toggle-row"><span><b>가족 함께 등록</b><small>배우자·자녀를 한 분씩 따로 등록하고 가족으로 묶습니다</small></span><span class="switch"><input type="checkbox" name="famOn"><span></span></span></label>' +
+      '<div class="fam-rows" hidden>' + V.famRow(0) + V.famRow(1) + '<button class="btn ghost sm" type="button" data-sheet-act="fam-row">' + I('plus', 'sm') + '한 사람 더</button>' +
+      '<p class="hint">처음 오신 날·경로·인도한 분·바나바는 가족 모두에게 같이 들어갑니다. 기도제목·메모는 한 분씩 따로 적어 주세요.</p></div>' + V.datalists();
+    var d = openSheet('새가족 등록', body, function (f) {
       if (!(f.name || '').trim()) { toast('이름을 적어 주세요'); return false; }
       var dup = NC.samePerson(App.db, f.name, f.phone);
-      var n = NC.newNewcomer(App.db, f);
-      App.db.newcomers.push(n);
+      var list = NC.newFamily(App.db, f, f.famOn ? famMembers(f) : []), n = list[0];
+      list.forEach(function (x) { App.db.newcomers.push(x); });
       flush();
       go('#/n/' + n.id);
       if (dup) toast('같은 이름이 이미 있습니다. 같은 분이면 하나를 지워 주세요', '먼저 분 보기', function () { go('#/n/' + dup.id); });
-      else toast(n.name + '님을 등록했습니다', '환영 문자', function () { messageSheet(n, 'welcome'); });
+      else toast(list.length > 1 ? n.name + '님 가족 ' + list.length + '명을 등록했습니다' : n.name + '님을 등록했습니다', '환영 문자', function () { messageSheet(n, 'welcome'); });
     }, { ok: '등록하기' });
+    wireFamRows(d);
+  }
+  /* 이미 등록한 분에게 가족 더하기: 새로 등록하거나, 등록된 분과 잇기 */
+  function famAddSheet(n) {
+    var db = App.db, others = db.newcomers.filter(function (m) { return m.id !== n.id && (!n.familyId || m.familyId !== n.familyId); })
+      .sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
+    var body = '<div class="field"><span>어떻게 할까요</span>' + V.radios('how', [{ k: 'new', label: '새로 등록' }, { k: 'link', label: '이미 등록한 분과 잇기' }], 'new').replace('class="chips"', 'class="chips" data-fam-how') + '</div>' +
+      '<div class="fam-new">' + V.famRow(0) + '<p class="hint">' + esc(n.name) + '님과 같은 날·같은 경로로 등록합니다.</p></div>' +
+      '<div class="fam-link" hidden>' + F('누구와 잇나요', '<select class="select" name="other"><option value="">고르기</option>' + others.map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name) + ' · ' + esc(NC.fmtShort(m.registeredAt)) + ' 등록</option>'; }).join('') + '</select>') +
+      F(esc(n.name) + '님과의 관계', V.relSel('linkRel', '배우자')) + '</div>';
+    var d = openSheet(esc(n.name) + '님 가족', body, function (f) {
+      if (f.how === 'link') {
+        var o = NC.byId(db.newcomers, f.other);
+        if (!o) { toast('이을 분을 골라 주세요'); return false; }
+        withUndo(o.name + '님을 가족으로 이었습니다', function () { NC.linkFamily(db, n, o, f.linkRel); });
+        return;
+      }
+      var mem = famMembers(f);
+      if (!mem.length) { toast('이름을 적어 주세요'); return false; }
+      withUndo(mem[0].name + '님을 가족으로 등록했습니다', function () {
+        var src = { date: NC.dayOf(n.registeredAt), source: n.source, referrer: n.referrer, barnabas: n.barnabas, area: n.area };
+        var m = NC.newFamily(db, Object.assign({ name: '_' }, src), mem)[1];
+        if (!n.familyId) { n.familyId = NC.uid('fam'); n.relation = n.relation || '본인'; }
+        m.familyId = n.familyId; m.family = n.name + '님의 ' + m.relation; m.registeredAt = m.stageEnteredAt = n.registeredAt;
+        db.newcomers.push(m);
+      });
+    }, { ok: '더하기' });
+    var sync = function () { var how = ($('[data-fam-how] input:checked', d) || {}).value; $('.fam-new', d).hidden = how === 'link'; $('.fam-link', d).hidden = how !== 'link'; };
+    $$('[data-fam-how] input', d).forEach(function (r) { r.addEventListener('change', sync); });
+    sync();
+  }
+
+  /* ---------------------------------------------------------------- 시트: 다시 알려 주기 */
+  var SNOOZE_REASONS = ['출장·여행', '출산·몸조리', '병환·입원', '이사 준비', '본인이 시간을 원함', '시험·바쁜 시기'];
+  function snoozeSheet(n) {
+    var fam = NC.familyOf(App.db, n).filter(function (m) { return m.status === 'active'; });
+    var cur = NC.isSnoozed(n) ? n.snoozeUntil : '';
+    var body = '<p class="confirm-text">정한 날까지 홈 알림에서 빼 두었다가, 그날 "미뤄 둔 분"으로 다시 알려 드립니다.</p>' +
+      '<div class="field"><span>언제 다시 알려 드릴까요</span>' + V.radios('when', [{ k: '1w', label: '1주 뒤' }, { k: '2w', label: '2주 뒤' }, { k: '1m', label: '1달 뒤' }, { k: 'date', label: '날짜 고르기' }], cur ? 'date' : '2w').replace('class="chips"', 'class="chips" data-when') + '</div>' +
+      F('날짜', '<input class="input" type="date" name="date" min="' + esc(NC.addDays(NC.todayISO(), 1)) + '" value="' + esc(cur || NC.addDays(NC.todayISO(), 14)) + '">', 'snz-date') +
+      F('사유 (선택)', '<input class="input" name="reason" list="dl-snz" autocomplete="off" value="' + esc(n.snoozeReason) + '" placeholder="예: 해외 출장, 출산 뒤 몸조리">') +
+      '<datalist id="dl-snz">' + SNOOZE_REASONS.map(function (r) { return '<option value="' + esc(r) + '">'; }).join('') + '</datalist>' +
+      (fam.length ? '<label class="toggle-row"><span><b>가족도 함께 미루기</b><small>' + esc(fam.map(function (m) { return m.name; }).join(', ')) + '</small></span><span class="switch"><input type="checkbox" name="withFam" checked><span></span></span></label>' : '');
+    var d = openSheet(esc(n.name) + ' — 다시 알려 주기', body, function (f) {
+      var until = NC.snoozeUntilOf(f.when, f.date);
+      if (!until || until <= NC.todayISO()) { toast('내일 이후 날짜를 골라 주세요'); return false; }
+      var list = [n].concat(f.withFam ? fam : []);
+      withUndo((list.length > 1 ? n.name + '님 가족' : n.name + '님') + ' · ' + NC.fmtMD(until) + '에 다시 알려 드립니다', function () {
+        list.forEach(function (m) { NC.snoozeNewcomer(m, until, f.reason, App.db.settings.pastor); });
+      });
+    }, { ok: '미뤄 두기' });
+    var sync = function () { var w = ($('[data-when] input:checked', d) || {}).value; $('.snz-date', d).hidden = w !== 'date'; };
+    $$('[data-when] input', d).forEach(function (r) { r.addEventListener('change', sync); });
+    sync();
   }
 
   /* ---------------------------------------------------------------- 시트: 연락·기록 */
   var LOG_KINDS = [
-    { k: 'call_ok', label: '전화 — 통화함', a: { type: 'call', connected: true } },
+    { k: 'call_ok', label: '전화 — 받음', a: { type: 'call', connected: true } },
     { k: 'call_miss', label: '전화 — 안 받음', a: { type: 'call', connected: false } },
     { k: 'text', label: '문자·카톡', a: { type: 'text' } },
-    { k: 'visit_ok', label: '만남', a: { type: 'visit', visited: true } },
-    { k: 'visit_miss', label: '찾아갔지만 못 만남', a: { type: 'visit', visited: false } },
+    { k: 'visit_ok', label: '방문 — 만남', a: { type: 'visit', visited: true } },
+    { k: 'visit_miss', label: '방문 — 못 만남', a: { type: 'visit', visited: false } },
+    { k: 'letter', label: '손편지·카드', a: { type: 'letter' } },
+    { k: 'other', label: '기타 (교회에서 인사 등)', a: { type: 'other', connected: true } },
     { k: 'note', label: '메모만', a: { type: 'note' } }
   ];
+  /* 누가 연락했나: 담당자 / 바나바 / 다른 분 */
+  function whoField(n, name) {
+    var me = App.db.settings.pastor || '담당자', opts = [{ k: 'me', label: me }];
+    if (n.barnabas) opts.push({ k: 'barnabas', label: '바나바 ' + n.barnabas });
+    opts.push({ k: 'other', label: '다른 분' });
+    return '<div class="field"><span>누가</span>' + V.radios(name || 'who', opts, 'me') + '<input class="input who-other" name="byOther" list="dl-visitor" placeholder="다른 분이면 이름" autocomplete="off"></div>';
+  }
+  function whoOf(n, f) {
+    if (f.who === 'barnabas' && n.barnabas) return n.barnabas;
+    if (f.who === 'other') return (f.byOther || '').trim() || '다른 분';
+    return App.db.settings.pastor;
+  }
+  function famToggle(n, label) {
+    var fam = NC.familyOf(App.db, n).filter(function (m) { return m.status !== 'left'; });
+    if (!fam.length) return '';
+    return '<label class="toggle-row"><span><b>' + (label || '가족 모두에게 기록') + '</b><small>' + esc(fam.map(function (m) { return m.name; }).join(', ')) + ' — 집 전화·가족 방문처럼 함께 연락했을 때</small></span><span class="switch"><input type="checkbox" name="withFam" id="with-fam"><span></span></span></label>';
+  }
   function movedMsg(n, r, base) {
     if (r && r.moved && r.moved.length) return base + ' · ' + NC.stageOf(r.moved[r.moved.length - 1]).label + ' 단계로 넘어갔습니다';
     return base;
   }
-  function doLog(n, a, base) {
+  function doLog(n, a, base, withFam) {
     var snap = snapshot();
-    var r = NC.logActivity(n, a);
+    var r = NC.logActivityFamily(App.db, n, a, !!withFam);
     flush(); refresh();
-    toast(movedMsg(n, r, base || '기록했습니다'), '되돌리기', function () { restoreSnap(snap); });
+    var extra = r && r.family && r.family.length ? ' (가족 ' + r.family.length + '명도)' : '';
+    toast(movedMsg(n, r, (base || '기록했습니다') + extra), '되돌리기', function () { restoreSnap(snap); });
   }
   function logSheet(n, kind) {
+    var now = NC.now(), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
     var body = '<div class="field"><span>무엇을 했나요</span>' + V.radios('kind', LOG_KINDS, kind || 'call_ok') + '</div>' +
-      '<div class="row2">' + F('날짜', '<input class="input" type="date" name="date" value="' + esc(NC.todayISO()) + '">') + F('누가', '<input class="input" name="by" list="dl-visitor" value="' + esc(App.db.settings.pastor) + '">') + '</div>' +
+      '<div class="row2">' + F('날짜', '<input class="input" type="date" name="date" value="' + esc(NC.todayISO()) + '">') + F('시각', '<input class="input" type="time" name="time" value="' + hm + '">') + '</div>' +
+      whoField(n) + famToggle(n) +
       F('나눈 이야기 (선택)', '<textarea class="textarea" name="note" rows="3" placeholder="다음에 기억할 것"></textarea>') + V.datalists() +
-      '<p class="hint">통화가 닿거나 만나야 다음 단계로 넘어갑니다. 받지 않은 전화도 기록해 두면 몇 번 시도했는지 보입니다.</p>';
-    openSheet(esc(n.name) + ' — 기록 남기기', body, function (f) {
+      '<p class="hint">전화를 받으셨거나 문자·카드를 보냈거나 만나야 "연락이 닿음"으로 칩니다. 받지 않은 전화도 기록해 두면 몇 번 시도했는지 보입니다.</p>';
+    openSheet(esc(n.name) + ' — 연락 기록', body, function (f) {
       var k = LOG_KINDS.filter(function (x) { return x.k === f.kind; })[0] || LOG_KINDS[0];
-      var a = Object.assign({}, k.a, { note: (f.note || '').trim(), by: (f.by || '').trim() });
-      if (f.date && f.date !== NC.todayISO()) a.at = new Date(NC.parseISO(f.date).getTime() + 12 * 3600000).toISOString();
-      doLog(n, a);
+      var a = Object.assign({}, k.a, { note: (f.note || '').trim(), by: whoOf(n, f) });
+      var day = f.date || NC.todayISO(), tm = /^\d{1,2}:\d{2}$/.test(f.time || '') ? f.time.split(':') : null;
+      if (day !== NC.todayISO() || tm) {
+        var d = NC.parseISO(day);
+        if (tm) d.setHours(Number(tm[0]), Number(tm[1]), 0, 0); else d.setHours(12, 0, 0, 0);
+        if (d.getTime() <= NC.now().getTime() + 60000) a.at = d.toISOString();
+      }
+      doLog(n, a, '', f.withFam);
     }, { ok: '기록하기' });
   }
   function callResultSheet(n) {
-    openSheet(esc(n.name) + '님과 통화', '<p class="confirm-text">통화는 어떠셨나요?</p>' + F('나눈 이야기 (선택)', '<textarea class="textarea" name="note" rows="2" id="call-note"></textarea>') +
-      '<div class="share-grid"><button class="btn primary" type="button" data-sheet-act="call-ok" data-id="' + esc(n.id) + '">' + I('check') + '통화했어요</button>' +
-      '<button class="btn" type="button" data-sheet-act="call-miss" data-id="' + esc(n.id) + '">안 받으셨어요</button></div>', null);
+    openSheet(esc(n.name) + '님께 전화', '<p class="confirm-text">통화는 어떠셨나요? 한 번 누르면 기록됩니다.</p>' + whoField(n) + famToggle(n) +
+      F('나눈 이야기 (선택)', '<textarea class="textarea" name="note" rows="2" id="call-note"></textarea>') +
+      '<div class="share-grid three"><button class="btn primary" type="button" data-sheet-act="call-ok" data-id="' + esc(n.id) + '">' + I('check') + '받으셨어요</button>' +
+      '<button class="btn" type="button" data-sheet-act="call-miss" data-id="' + esc(n.id) + '">안 받으셨어요</button>' +
+      (n.phone ? '<button class="btn" type="button" data-sheet-act="call-miss-text" data-id="' + esc(n.id) + '">' + I('message', 'sm') + '안 받아서 문자</button>' : '') + '</div>', null);
   }
+  function sheetForm() { var f = $('#sheet form'); return f ? formData(f) : {}; }
   function contactSheet(n) {
     openSheet(esc(n.name) + '님께 연락', '<p class="confirm-text">' + esc(NC.nextStep(App.db, n)) + '</p><div class="sheet-list">' +
       (n.phone ? '<a class="btn block" href="tel:' + esc(NC.phoneDigits(n.phone)) + '" data-sheet-act="dial" data-id="' + esc(n.id) + '">' + I('phone') + '전화 걸기 · ' + esc(n.phone) + '</a>' : '<p class="hint">연락처가 없습니다. 새가족 화면에서 적어 주세요.</p>') +
@@ -258,7 +363,7 @@
     function text(k) { return NC.fill(App.db.settings.templates[k], NC.templateVars(App.db, n)); }
     var body = '<div class="seg" role="group">' + Object.keys(NC.TEMPLATE_LABELS).map(function (k) { return '<button type="button" data-sheet-act="tpl" data-v="' + k + '" aria-pressed="' + (k === key) + '">' + NC.TEMPLATE_LABELS[k] + '</button>'; }).join('') + '</div>' +
       '<textarea class="textarea" rows="6" id="msg-text">' + esc(text(key)) + '</textarea>' +
-      '<label class="toggle-row"><span><b>보낸 뒤 연락 기록 남기기</b><small>환영 연락 단계로 넘어가고 경보에서 빠집니다</small></span><span class="switch"><input type="checkbox" id="msg-log" checked><span></span></span></label>' +
+      '<label class="toggle-row"><span><b>보낸 뒤 연락 기록 남기기</b><small>환영 연락 단계로 넘어가고 경보에서 빠집니다</small></span><span class="switch"><input type="checkbox" id="msg-log" checked><span></span></span></label>' + famToggle(n, '가족 모두에게 보낸 것으로 기록') +
       '<div class="share-grid">' + (n.phone ? '<button class="btn primary" type="button" data-sheet-act="msg-sms">' + I('message') + '문자 보내기</button>' : '') +
       '<button class="btn' + (n.phone ? '' : ' primary') + '" type="button" data-sheet-act="msg-share">' + I('share') + '카톡 등으로</button>' +
       '<button class="btn" type="button" data-sheet-act="msg-copy">' + I('copy') + '복사</button></div><p class="hint">문구는 더보기 → 문자 문구에서 바꿀 수 있습니다.</p>';
@@ -267,9 +372,9 @@
   }
   function afterMessage() {
     var c = msgCtx; if (!c) return;
-    var box = $('#msg-log');
+    var box = $('#msg-log'), fam = $('#with-fam'), withFam = !!(fam && fam.checked);
     closeSheet();
-    if (box && box.checked) doLog(c.n, { type: 'text', note: NC.TEMPLATE_LABELS[c.key] + ' 문자', by: App.db.settings.pastor }, '보낸 것을 기록했습니다');
+    if (box && box.checked) doLog(c.n, { type: 'text', note: NC.TEMPLATE_LABELS[c.key] + ' 문자', by: App.db.settings.pastor }, '보낸 것을 기록했습니다', withFam);
   }
   function tlEditSheet(n, t) {
     openSheet('기록 고치기', '<p class="confirm-text"><b>' + esc(V.tlText(t)) + '</b> · ' + esc(NC.fmtMD(t.at)) + '</p>' +
@@ -345,23 +450,40 @@
   function ncMoreSheet(n) {
     var B = function (act, icon, label, cls, v) { return '<button class="btn block' + (cls ? ' ' + cls : '') + '" type="button" data-sheet-act="' + act + '" data-id="' + esc(n.id) + '"' + (v ? ' data-v="' + v + '"' : '') + '>' + I(icon) + label + '</button>'; };
     var body = '<div class="sheet-list">' + B('barnabas', 'send', '바나바 카드 보내기') + B('mokjang', 'users', '목장 수첩(1호)으로 보내기') +
-      '<h3 class="month">잠시 쉼 — 경보에서 잠깐 빼기</h3><div class="share-grid three">' + B('snooze', 'pause', '1주', '', '7') + B('snooze', 'pause', '2주', '', '14') + B('snooze', 'pause', '한 달', '', '30') + '</div>' +
+      B('fam-add', 'userplus', '가족 더하기·잇기') + (n.familyId ? B('fam-unlink', 'x', '가족 묶음에서 빼기') : '') +
+      '<h3 class="month">알림 미루기</h3>' + B('snooze-sheet', 'clock', NC.isSnoozed(n) ? '다시 알려 줄 날 바꾸기 (' + esc(NC.fmtShort(n.snoozeUntil)) + ')' : '다시 알려 주기 — 1주·2주·1달·날짜') +
+      (n.status === 'active' ? B('pause', 'pause', '잠시 쉼 — 기한 없이 알림 끄기') : '') +
       (n.status !== 'active' ? B('reactivate', 'sprout', '다시 함께 가기') : B('left', 'walk', '연락 끊김·다른 교회로 옮김')) +
       B('del-nc', 'trash', '이 기록 지우기', 'danger') + '</div>';
     openSheet(esc(n.name), body, null);
   }
   function sendToMokjang(n) {
-    if (n.stage !== 'settled') {
-      return confirmSheet('목장 수첩으로 보내기', esc(n.name) + '님은 아직 정착 완료 전입니다. 그래도 목자에게 먼저 보낼까요?', '보내기').then(function (ok) { if (ok) reallySend(n); });
+    var fam = NC.familyOf(App.db, n).filter(function (m) { return m.status !== 'left'; });
+    if (fam.length) {
+      var notYet = [n].concat(fam).filter(function (m) { return m.stage !== 'settled'; });
+      openSheet('목장 수첩으로 보내기', '<p class="confirm-text">' + esc(n.name) + '님과 함께 등록한 가족이 있습니다.</p>' +
+        '<div class="field"><span>누구를 보낼까요</span>' + V.radios('who', [{ k: 'fam', label: '가족 함께 ' + (fam.length + 1) + '명' }, { k: 'one', label: n.name + '님만' }], 'fam') + '</div>' +
+        '<p class="hint">' + esc([n].concat(fam).map(function (m) { return m.name + (m.relation ? '(' + m.relation + ')' : ''); }).join(', ')) + '</p>' +
+        (notYet.length ? '<p class="hint">' + esc(notYet.map(function (m) { return m.name; }).join(', ')) + '님은 아직 정착 완료 전입니다.</p>' : '') +
+        '<p class="hint">기도제목·메모·사진은 들어가지 않습니다.</p>', function (f) {
+        var list = f.who === 'one' ? [n] : [n].concat(fam);
+        setTimeout(function () { reallySend(list); }, 50);
+      }, { ok: '파일 만들기' });
+      return;
     }
-    reallySend(n);
+    if (n.stage !== 'settled') {
+      return confirmSheet('목장 수첩으로 보내기', esc(n.name) + '님은 아직 정착 완료 전입니다. 그래도 목자에게 먼저 보낼까요?', '보내기').then(function (ok) { if (ok) reallySend([n]); });
+    }
+    reallySend([n]);
   }
-  function reallySend(n) {
-    var pkg = R.mokjangPack(App.db, [n]);
+  function reallySend(list) {
+    var pkg = R.mokjangPack(App.db, list);
     shareFile(JSON.stringify(pkg), R.mokjangFileName(pkg), 'application/json').then(function (ok) {
       if (!ok) return;
-      n.sentToMokjangAt = NC.now().toISOString();
-      NC.logActivity(n, { type: 'note', note: '목장 수첩 파일로 보냄' + (n.mokjang ? ' (' + n.mokjang + ')' : ''), by: App.db.settings.pastor });
+      list.forEach(function (n) {
+        n.sentToMokjangAt = NC.now().toISOString();
+        NC.logActivity(n, { type: 'note', note: '목장 수첩 파일로 보냄' + (n.mokjang ? ' (' + n.mokjang + ')' : '') + (list.length > 1 ? ' · 가족 ' + list.length + '명 함께' : ''), by: App.db.settings.pastor });
+      });
       flush(); refresh();
       toast('보냈습니다. 목자가 목장 수첩 → 데이터 → 파일 열기로 넣습니다');
     });
@@ -528,8 +650,9 @@
     var s = App.db.settings;
     if (!(f.name || '').trim()) { toast('이름을 적어 주세요'); return; }
     if (s.deskConsent && !f.consent) { toast('개인정보 동의에 체크해 주세요'); return; }
-    var n = NC.newNewcomer(App.db, { name: f.name, phone: f.phone, source: f.source, faith: f.faith, family: f.family, prayer: f.prayer, childrenDept: f.childrenDept || [], consent: !!f.consent, fromDesk: true });
-    App.db.newcomers.push(n);
+    var list = NC.newFamily(App.db, { name: f.name, phone: f.phone, source: f.source, faith: f.faith, family: f.family, prayer: f.prayer, childrenDept: f.childrenDept || [], consent: !!f.consent, fromDesk: true }, famMembers(f));
+    var n = list[0];
+    list.forEach(function (x) { App.db.newcomers.push(x); });
     flush();
     App.ui.desk.thanks = n.name.replace(/\s*(가정)$/, '');
     render(true);
@@ -592,6 +715,17 @@
       case 'visit-done': { var v2 = vOf(id); if (v2) completeSheet(v2); break; }
       case 'people-stage': u.people.stage = d.v; if (location.hash.indexOf('?') >= 0) { history.replaceState(null, '', '#/people'); } refresh(); break;
       case 'people-delayed': u.people.delayed = !u.people.delayed; refresh(); break;
+      case 'people-snoozed': u.people.snoozed = !u.people.snoozed; if (location.hash.indexOf('?') >= 0) { history.replaceState(null, '', '#/people'); } refresh(); break;
+      case 'snooze': if (n) snoozeSheet(n); break;
+      case 'snooze-cancel': if (n) withUndo(NC.isSnoozed(n) ? n.name + '님 · 미루기를 취소했습니다' : n.name + '님 · "미뤄 둔 분" 표시를 지웠습니다', function () { NC.clearSnooze(n); }); break;
+      case 'reactivate': if (n) withUndo(n.name + '님 · 다시 함께 갑니다', function () { n.status = 'active'; n.snoozeUntil = ''; n.snoozeReason = ''; n.snoozedAt = ''; n.stageEnteredAt = NC.now().toISOString(); }); break;
+      case 'fam-add': if (n) famAddSheet(n); break;
+      case 'fam-advance': {
+        if (!n) return; var behind = NC.familyBehind(db, n);
+        if (!behind.length) return;
+        withUndo('가족 ' + behind.length + '명 · ' + NC.stageOf(n.stage).label + '(으)로 옮겼습니다', function () { NC.advanceFamily(db, n, s.pastor); });
+        break;
+      }
       case 'people-status': u.people.status = d.v; refresh(); break;
       case 'people-view': u.people.view = d.v; refresh(); break;
       case 'care-tab': u.care.tab = d.v; refresh(); break;
@@ -646,10 +780,30 @@
       case 'msg': if (n) messageSheet(n); break;
       case 'log': if (n) logSheet(n); break;
       case 'open-nc': closeSheet(); go('#/n/' + id); break;
-      case 'call-ok': case 'call-miss': {
-        if (!n) return; var note = ($('#call-note') || {}).value || '';
-        closeSheet(); doLog(n, { type: 'call', connected: act === 'call-ok', note: note.trim(), by: s.pastor }, act === 'call-ok' ? '통화를 기록했습니다' : '받지 않은 전화를 기록했습니다'); break;
+      case 'call-ok': case 'call-miss': case 'call-miss-text': {
+        if (!n) return; var cf = sheetForm(), note = (cf.note || '').trim(), by = whoOf(n, cf);
+        closeSheet();
+        if (act === 'call-miss-text') {
+          var snap0 = snapshot();
+          NC.logActivityFamily(db, n, { type: 'call', connected: false, note: note, by: by }, !!cf.withFam);
+          flush(); refresh();
+          messageSheet(n);
+          toast('받지 않은 전화를 기록했습니다. 문자를 보내면 그것도 기록됩니다', '되돌리기', function () { restoreSnap(snap0); });
+          break;
+        }
+        doLog(n, { type: 'call', connected: act === 'call-ok', note: note, by: by }, act === 'call-ok' ? '통화를 기록했습니다' : '받지 않은 전화를 기록했습니다 (연락이 닿은 것으로 치지 않음)', cf.withFam); break;
       }
+      case 'fam-row': {
+        var box = el.parentNode, k = $$('[data-fam-row]', box).length;
+        if (k >= 10) { toast('한 번에 열 분까지 적을 수 있습니다'); break; }
+        el.insertAdjacentHTML('beforebegin', V.famRow(k));
+        var nn = $('[name="fam_name_' + k + '"]', box); if (nn) nn.focus();
+        break;
+      }
+      case 'fam-add': if (n) { closeSheet(); setTimeout(function () { famAddSheet(n); }, 30); } break;
+      case 'fam-unlink': if (n) { closeSheet(); withUndo(n.name + '님을 가족 묶음에서 뺐습니다', function () { NC.unlinkFamily(db, n); }); } break;
+      case 'snooze-sheet': if (n) { closeSheet(); setTimeout(function () { snoozeSheet(n); }, 30); } break;
+      case 'pause': if (n) { closeSheet(); withUndo(n.name + '님 · 잠시 쉼 (알림에서 빠짐)', function () { n.status = 'paused'; n.snoozeUntil = ''; n.snoozeReason = ''; n.snoozedAt = ''; NC.logActivity(n, { type: 'note', note: '잠시 쉼', by: s.pastor }); }); } break;
       case 'tpl': {
         msgCtx.key = el.getAttribute('data-v');
         $('#msg-text').value = msgCtx.text(msgCtx.key);
@@ -666,14 +820,13 @@
       case 'md-save': download(App._md, '새가족-심방-' + NC.todayISO() + '.md', 'text/markdown;charset=utf-8'); toast('.md 파일을 저장했습니다'); break;
       case 'tl-del': {
         if (!n) return; var sub = el.getAttribute('data-sub');
-        closeSheet(); withUndo('기록을 지웠습니다', function () { n.timeline = n.timeline.filter(function (t) { return t.id !== sub; }); }); break;
+        closeSheet(); withUndo('기록을 지웠습니다', function () { NC.removeTimeline(n, sub); }); break;
       }
       case 'barnabas': if (n) { closeSheet(); if (!n.barnabas) toast('담당 바나바가 아직 없습니다. 기본 정보에서 정해 주세요'); shareText('바나바 카드', R.barnabasCard(db, n)); } break;
       case 'mokjang': if (n) { closeSheet(); sendToMokjang(n); } break;
-      case 'snooze': if (n) { closeSheet(); var days = Number(el.getAttribute('data-v')); withUndo(n.name + '님 · ' + NC.fmtMD(NC.addDays(NC.todayISO(), days)) + '까지 경보에서 뺍니다', function () { n.status = 'paused'; n.snoozeUntil = NC.addDays(NC.todayISO(), days); NC.logActivity(n, { type: 'note', note: '잠시 쉼 (' + days + '일)', by: s.pastor }); }); } break;
-      case 'reactivate': if (n) { closeSheet(); withUndo('다시 함께 갑니다', function () { n.status = 'active'; n.snoozeUntil = ''; n.stageEnteredAt = NC.now().toISOString(); }); } break;
+      case 'reactivate': if (n) { closeSheet(); withUndo('다시 함께 갑니다', function () { n.status = 'active'; n.snoozeUntil = ''; n.snoozeReason = ''; n.snoozedAt = ''; n.stageEnteredAt = NC.now().toISOString(); }); } break;
       case 'left': if (n) { closeSheet(); withUndo(n.name + '님을 "연락 끊김"으로 옮겼습니다', function () { n.status = 'left'; NC.logActivity(n, { type: 'note', note: '연락 끊김·다른 교회', by: s.pastor }); }); } break;
-      case 'del-nc': if (n) { closeSheet(); go('#/people'); withUndo(n.name + '님 기록을 지웠습니다', function () { db.newcomers = db.newcomers.filter(function (x) { return x.id !== n.id; }); db.visits.forEach(function (v) { if (v.linkedNewcomerId === n.id) v.linkedNewcomerId = ''; }); }); } break;
+      case 'del-nc': if (n) { closeSheet(); go('#/people'); withUndo(n.name + '님 기록을 지웠습니다', function () { NC.unlinkFamily(db, n); db.newcomers = db.newcomers.filter(function (x) { return x.id !== n.id; }); db.visits.forEach(function (v) { if (v.linkedNewcomerId === n.id) v.linkedNewcomerId = ''; }); }); } break;
       case 'visit-done': { var v = NC.byId(db.visits, id); if (v) { closeSheet(); setTimeout(function () { completeSheet(v); }, 30); } break; }
       case 'visit-reopen': { var v2 = NC.byId(db.visits, id); if (v2) { closeSheet(); withUndo('예정으로 되돌렸습니다', function () { NC.reopenVisit(v2); }); } break; }
       case 'visit-del': { closeSheet(); withUndo('심방을 지웠습니다', function () { App.db.visits = App.db.visits.filter(function (x) { return x.id !== id; }); }); break; }
@@ -718,6 +871,11 @@
     if (act === 'restore') { if (el.files[0]) handleRestoreFile(el.files[0]); el.value = ''; }
     else if (act === 'people-sort') { App.ui.people.sort = el.value; refresh(); }
     else if (act === 'report-private') { App.ui.report.withPrivate = el.checked; }
+    else if (act === 'plan') {
+      var pn = nOf(el.getAttribute('data-id')); if (!pn) return;
+      NC.togglePlan(pn, el.getAttribute('data-k'), el.checked); save(); refresh();
+      toast(el.checked ? '체크했습니다' : '체크를 풀었습니다');
+    }
     else if (act === 'edu') {
       var n = nOf(el.getAttribute('data-id')); if (!n) return;
       var snap = snapshot();
@@ -813,6 +971,6 @@
     });
   }
 
-  App._test = { applyBind: applyBind, doRestore: doRestore, deskSubmit: deskSubmit, refresh: refresh, sendPack: function (n) { return R.mokjangPack(App.db, [n]); } };
+  App._test = { applyBind: applyBind, doRestore: doRestore, deskSubmit: deskSubmit, refresh: refresh, famMembers: famMembers, sendPack: function (n) { return R.mokjangPack(App.db, [n]); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

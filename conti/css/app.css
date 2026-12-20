@@ -336,7 +336,7 @@
 .scr-tools span { padding: 0 8px; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- player */
-.player { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
+.player { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; background: var(--ground); color: var(--ink); }
 .player[hidden] { display: none; }
 body.playing { overflow: hidden; }
 .pl-top { display: flex; align-items: center; gap: var(--s2); padding: calc(var(--safe-t) + 6px) var(--s3) 6px; border-bottom: 1px solid var(--line); background: var(--surface); }
@@ -442,3 +442,84 @@ body.playing { overflow: hidden; }
 .bulk-list .av { width: 36px; height: 36px; font-size: var(--t-sm); }
 .bulk-list li.sent .title { color: var(--ink-3); }
 .bulk-list li.sent .btn { color: var(--st-ok); border-color: color-mix(in srgb, var(--st-ok) 40%, transparent); }
+
+/* ================================================================ 2.3 */
+/* 콘티 흐름 점검: 곡마다 키·BPM 막대, 곡 사이 키 이동 */
+.flow-row { display: flex; align-items: flex-end; gap: 2px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.fcol { flex: 0 0 auto; min-width: 48px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.fcol em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--ink-3); }
+.fbar { height: 56px; width: 28px; display: flex; align-items: flex-end; }
+.fbar i { display: block; width: 100%; border-radius: 6px 6px 3px 3px; background: color-mix(in srgb, var(--season) 70%, transparent); }
+.fcol.tj .fbar i { background: var(--st-due); }
+.fcol small { font-size: 11.5px; font-weight: 700; color: var(--ink-2); }
+.fstep { flex: 0 0 auto; align-self: center; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; min-height: 44px; margin-bottom: 30px; padding: 2px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-3); font: inherit; cursor: pointer; }
+.fstep b { font-size: 13px; font-weight: 800; }
+.fstep small { font-size: 12px; font-weight: 700; color: var(--season); }
+.fstep.down b, .fstep.tempo b { color: var(--st-due); }
+.fstep.jump b, .fstep.far b { color: var(--st-urgent); }
+.fstep.noted { background: var(--season-soft); }
+:root[data-theme="dark"] .fstep.noted { background: var(--surface-2); }
+.fdot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--st-due); }
+.fstep.noted .fdot { display: none; }
+.flow-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; font-size: var(--t-xs); color: var(--ink-2); margin: 0; }
+.flow-legend .hint { width: 100%; }
+
+/* 곡 사이 넘어가기 칸 */
+.trans-row { margin: -2px 0 -2px 24px; padding: 8px 10px 10px 12px; border-left: 3px solid var(--line-strong); border-radius: 0 var(--r-md) var(--r-md) 0; background: var(--surface-2); display: flex; flex-direction: column; gap: 6px; }
+.trans-row.warn { border-left-color: var(--st-due); }
+.trans-row.noted { border-left-color: var(--season); }
+.tr-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: var(--t-sm); color: var(--ink-2); }
+.tr-move b { font-weight: 800; }
+.tr-move.down b, .tr-bpm.warn { color: var(--st-due); font-weight: 700; }
+.tr-move.jump b, .tr-move.far b { color: var(--st-urgent); }
+.tr-con b { color: var(--season); font-weight: 800; }
+:root[data-theme="dark"] .tr-con b { color: var(--season-tint); }
+.tr-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip.sm { min-height: 38px; padding: 0 12px; font-size: var(--t-xs); }
+.trans-row .input { min-height: 42px; font-size: var(--t-sm); }
+
+/* 곡 화면 미리보기: 가사만 */
+.cp-tools .seg { flex: 0 1 auto; }
+.sv-sheet.lyr .csheet { font-size: 21px; line-height: 1.5; }
+
+/* 연주 모드: 가사만 · 코드 표기 · 전환 메모 · 자동 스크롤 */
+.pl-lyr { flex: 0 0 auto; min-height: 44px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); font-size: var(--t-sm); font-weight: 700; cursor: pointer; }
+.pl-lyr[aria-pressed="true"] { background: var(--season); border-color: var(--season); color: #fff; }
+.pl-cmode { display: inline-flex; gap: 4px; }
+.pl-sheet.lyr .csheet { font-size: calc(26px * var(--ps)); line-height: 1.5; }
+.pl-sheet.lyr .ln.cmt { font-size: .7em; }
+.pl-trans { display: block; margin: 6px 0 2px !important; padding: 6px 10px; border-radius: 10px; background: var(--season-soft); color: var(--ink) !important; font-size: var(--t-sm) !important; font-weight: 650; }
+:root[data-theme="dark"] .pl-trans { background: var(--surface-2); }
+.pl-next-trans { display: block; width: 100%; font-style: normal; font-size: var(--t-sm); color: var(--ink-2); font-weight: 650; }
+.pl-auto { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px var(--s3); border-top: 1px solid var(--line); background: var(--season-soft); }
+:root[data-theme="dark"] .pl-auto { background: var(--surface-2); }
+.pl-auto-f { display: flex; flex-direction: column; align-items: center; min-width: 9em; line-height: 1.2; }
+.pl-auto-f b { font-size: var(--t-md); font-weight: 800; color: var(--season); }
+:root[data-theme="dark"] .pl-auto-f b { color: var(--season-tint); }
+.pl-auto-f small { font-size: 11.5px; color: var(--ink-3); }
+@media (max-width: 420px) { .pl-lyr { padding: 0 8px; } .pl-key b { min-width: 36px; } }
+
+/* 숫자·도레미 코드는 조금 넓게 */
+.cm-doremi .ch { letter-spacing: -.02em; }
+
+/* 인쇄: 전환 메모 · 가사만 */
+.print-preview .ptrans td { font-size: 12px; color: var(--ink-3); font-style: italic; }
+.lyr-preview .lyr-song { margin-bottom: var(--s5); }
+.lyr-preview .lyr-sec h4 { font-size: 12px; color: var(--ink-3); margin: 8px 0 2px; }
+.lyr-preview .lyr-sec p { margin: 0; font-size: 15px; line-height: 1.55; }
+.lyr-preview .lyr-sec p.gap { height: 6px; }
+.lyr-trans { font-size: 12.5px; color: var(--ink-3); font-style: italic; }
+@media print {
+  body.printing .print-root .ptrans td { font-size: 9pt; color: #555; font-style: italic; }
+  body.printing .print-root .ptr { color: #555; font-style: italic; }
+  body.printing .print-root .lyr-song { break-inside: avoid-page; margin: 0 0 14pt; }
+  body.printing .print-root .lyr-song h2 { font-size: 15pt; }
+  body.printing .print-root .lyr-sec { break-inside: avoid; margin: 0 0 7pt; }
+  body.printing .print-root .lyr-sec h4 { font-size: 9.5pt; color: #666; margin: 0 0 1pt; font-weight: 600; }
+  body.printing .print-root .lyr-sec p { font-size: 13.5pt; line-height: 1.5; margin: 0; }
+  body.printing .print-root .lyr-sec p.gap { height: 5pt; }
+  body.printing .print-root .lyr-trans { font-size: 10pt; color: #666; font-style: italic; margin: 0 0 6pt; }
+}
+
+/* 어두운 화면: 절기 색 글자를 밝게 */
+:root[data-theme="dark"] .pl-next span, :root[data-theme="dark"] .fstep small { color: var(--season-tint); }
