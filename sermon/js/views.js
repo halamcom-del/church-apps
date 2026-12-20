@@ -113,7 +113,9 @@
 
   function home() {
     var app = A(), db = app.db;
-    if (!db.settings.onboarded) return page(band('bar', '설교 워크벤치', '', ''), onboarding());
+    var box = typeof Family !== 'undefined' && Family.peek('sermon');
+    var boxNote = box && box.items && box.items.length ? '<button class="notice" type="button" data-act="take-plans">' + I('inbox') + '<span><b>절기 설교 플래너에서 ' + box.items.length + '편이 왔습니다.</b> 눌러서 설교 준비 칸으로 받습니다.</span>' + I('right') + '</button>' : '';
+    if (!db.settings.onboarded) return page(band('bar', '설교 워크벤치', '', ''), boxNote + onboarding());
     var up = SB.upcoming(db), next = up[0], out = [];
     if (next) {
       var st = SB.sermonStats(next, cpm());
@@ -136,8 +138,10 @@
     if (due) out.push('<button class="notice reflect" type="button" data-act="open-step" data-id="' + esc(due.id) + '" data-v="share">' + I('pen') + '<span><b>' + esc(SB.fmtMD(due.date)) + ' 설교를 돌아보세요.</b> "' + esc(due.title || due.scripture) + '" 실제 걸린 시간과 한 줄 돌아보기를 남기면 다음 설교 준비에 도움이 됩니다.</span>' + I('right') + '</button>');
     var recv = db.projects.filter(function (p) { return p.received && SB.daysAgo(p.received.at.slice(0, 10)) <= 7; });
     if (recv.length) out.push('<a class="notice" href="#/sermons">' + I('inbox') + '<span>받은 설교 ' + recv.length + '편이 있습니다 · ' + esc(recv[0].received.from || '보낸 사람') + '</span>' + I('right') + '</a>');
+    if (boxNote) out.push(boxNote);
+    out.push((typeof Family !== 'undefined' ? Family.tipHtml('sermon', I) : ''));
     var lb = db.settings.lastBackupAt;
-    if (db.projects.length >= 3 && (!lb || SB.daysAgo(lb.slice(0, 10)) > 30)) out.push('<button class="notice warn" type="button" data-act="backup">' + I('alert') + '<span>' + (lb ? '마지막 백업이 ' + SB.relDay(lb.slice(0, 10)) + '입니다' : '아직 백업한 적이 없습니다') + '. 지금 백업 파일을 받아 두세요.</span>' + I('download') + '</button>');
+    if (db.projects.length >= 3 && (!lb || SB.daysAgo(lb.slice(0, 10)) > 14)) out.push('<button class="notice warn" type="button" data-act="backup">' + I('alert') + '<span>' + (lb ? '마지막 백업이 ' + SB.relDay(lb.slice(0, 10)) + '입니다' : '아직 백업한 적이 없습니다') + '. 지금 백업 파일을 받아 두세요.</span>' + I('download') + '</button>');
     if (app.installPrompt && !app.ui.installDismissed) out.push('<button class="notice" type="button" data-act="install">' + I('install') + '<span>홈 화면에 설치하면 앱처럼 바로 열립니다</span>' + I('right') + '</button>');
     var rest = up.slice(1, 6);
     if (next) out.push(sectionHead('다가오는 설교', '<button class="link" type="button" data-act="new">+ 새 설교</button>'));
@@ -482,13 +486,15 @@
     var rows = [
       ['#/library', 'map', '서재', '66권 지도 · 해마다 설교 · 원어 단어장'],
       ['#/settings', 'sliders', '설정', '설교자 · 말 속도 · 글자 크기 · 색'],
-      ['#/data', 'database', '데이터', '백업 · 복원 · 설교 파일 가져오기'],
+      ['#/data', 'database', '데이터', '백업 · 복원 · 설교·플래너 파일 가져오기'],
       ['#/help', 'help', '도움말', '자주 묻는 질문']
     ];
     return page(band('bar', '더보기', ''),
       '<ul class="list panel">' + rows.map(function (r) { return '<li><a class="item" href="' + r[0] + '"><span class="ico">' + I(r[1]) + '</span><span class="main"><span class="title">' + r[2] + '</span><span class="meta">' + r[3] + '</span></span><span class="end">' + I('right') + '</span></a></li>'; }).join('') + '</ul>' +
-      '<ul class="list panel"><li><button class="item" type="button" data-act="calibrate"><span class="ico">' + I('timer') + '</span><span class="main"><span class="title">내 말 속도 재기</span><span class="meta">지금 분당 ' + db.settings.cpm + '자 · 15초/30초 소리 내어 읽기</span></span><span class="end">' + I('right') + '</span></button></li>' +
+      '<ul class="list panel"><li><button class="item" type="button" data-act="to-planner"><span class="ico">' + I('calendar') + '</span><span class="main"><span class="title">절기 설교 플래너로 보내기</span><span class="meta">앞으로 3달 설교의 제목·본문·준비 단계 (원고는 보내지 않음)</span></span><span class="end">' + I('right') + '</span></button></li>' +
+      '<li><button class="item" type="button" data-act="calibrate"><span class="ico">' + I('timer') + '</span><span class="main"><span class="title">내 말 속도 재기</span><span class="meta">지금 분당 ' + db.settings.cpm + '자 · 15초/30초 소리 내어 읽기</span></span><span class="end">' + I('right') + '</span></button></li>' +
       (app.installPrompt ? '<li><button class="item" type="button" data-act="install"><span class="ico">' + I('install') + '</span><span class="main"><span class="title">홈 화면에 설치</span><span class="meta">앱처럼 열고, 인터넷 없이도 씁니다</span></span></button></li>' : '') + '</ul>' +
+      (typeof Family !== 'undefined' ? Family.listHtml('sermon', I) : '') +
       '<p class="saved-note">설교 워크벤치 ' + esc(app.VERSION) + ' · 피클 목회 앱 3호</p>');
   }
   function settings() {
@@ -506,7 +512,7 @@
       '</section>' +
       sectionHead('보기') +
       '<section class="panel form-panel"><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
-      '<div class="field"><span>글자 크기</span>' + seg('font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }]) + '</div>' +
+      '<div class="field"><span>글자 크기</span>' + seg('font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
       '<div class="field"><span>색</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '교회력(창조절)' }, { v: 'general', label: '교회력(일반)' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div></section>' +
       sectionHead('강단 모드') +
       '<section class="panel form-panel"><div class="field"><span>바탕</span>' + seg('pulpit-theme', s.pulpit.theme, [{ v: 'light', label: '밝게' }, { v: 'sepia', label: '종이' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
@@ -524,7 +530,7 @@
       '<label class="btn block file-btn">' + I('upload') + '백업에서 복원<input type="file" accept=".json,application/json" data-act-change="restore" hidden></label>' +
       '<p class="hint">휴대폰과 노트북을 함께 쓰신다면 백업 파일로 옮기세요. 1.0 버전 백업도 그대로 열립니다.</p></section>' +
       sectionHead('설교 파일') +
-      '<section class="panel form-panel"><label class="btn block file-btn">' + I('inbox') + '설교 파일 가져오기 (.sermon.json)<input type="file" accept=".json,application/json" data-act-change="import" multiple hidden></label>' +
+      '<section class="panel form-panel"><label class="btn block file-btn">' + I('inbox') + '설교·플래너 파일 가져오기 (.json)<input type="file" accept=".json,application/json" data-act-change="import" multiple hidden></label>' +
       '<button class="btn block" type="button" data-act="export-all-md">' + I('file') + '모든 설교를 옵시디언 노트로 (한 파일)</button></section>' +
       sectionHead('처음으로') +
       '<section class="panel form-panel"><button class="btn block" type="button" data-act="load-sample">' + I('eye') + '예시 설교 넣기</button>' +

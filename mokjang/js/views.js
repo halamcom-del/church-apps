@@ -187,10 +187,12 @@
       h.push('</div>');
     }
 
+    h.push((typeof Family !== 'undefined' ? Family.tipHtml('mokjang', I) : ''));
     var lb = db.settings.lastBackupAt;
     var hasData = db.meetings.length + db.members.length > 3;
-    if (hasData && (!lb || MJ.daysAgo(lb.slice(0, 10)) > 30)) {
-      h.push('<button class="notice" data-act="go" data-href="#/data" type="button">' + I('database') + '<span><b>' + (lb ? '백업한 지 ' + MJ.daysAgo(lb.slice(0, 10)) + '일 지났습니다.' : '아직 백업 파일이 없습니다.') + '</b> 휴대폰을 바꾸거나 브라우저 기록을 지우면 사라질 수 있어요.</span>' + I('right', 'sm') + '</button>');
+    if (hasData && (!lb || MJ.daysAgo(lb.slice(0, 10)) > 14)) {
+      var lockOn = db.settings.lock && db.settings.lock.enabled;
+      h.push('<button class="notice warn" ' + (lockOn ? 'data-act="go" data-href="#/data"' : 'data-act="backup"') + ' type="button">' + I('database') + '<span><b>' + (lb ? '백업한 지 ' + MJ.daysAgo(lb.slice(0, 10)) + '일 지났습니다.' : '아직 백업 파일이 없습니다.') + '</b> ' + (lockOn ? '눌러서 암호 백업을 받아 두세요.' : '누르면 바로 백업 파일을 저장합니다.') + '</span>' + I(lockOn ? 'right' : 'download', 'sm') + '</button>');
     }
     if (app.installPrompt && !app.ui.installDismissed) {
       h.push('<div class="notice">' + I('install') + '<span><b>홈 화면에 설치하면</b> 앱처럼 바로 열리고 인터넷 없이도 씁니다.</span><button class="btn sm primary" data-act="install" type="button">설치</button></div>');
@@ -447,7 +449,7 @@
     ];
     return band('bar', '더보기') + '<main class="view"><ul class="panel list">' + items.map(function (x) {
       return '<li><a class="item" href="' + x[0] + '"><span class="ico">' + I(x[1]) + '</span><span class="main"><span class="title">' + x[2] + '</span><span class="meta">' + esc(x[3]) + '</span></span><span class="end">' + I('right', 'sm') + '</span></a></li>';
-    }).join('') + '</ul><p class="saved-note">목장 수첩 ' + esc(app.VERSION) + ' · 저장 위치: ' + esc(app.storeLabel()) + '</p></main>';
+    }).join('') + '</ul>' + (typeof Family !== 'undefined' ? Family.listHtml('mokjang', I) : '') + '<p class="saved-note">목장 수첩 ' + esc(app.VERSION) + ' · 저장 위치: ' + esc(app.storeLabel()) + '</p></main>';
   }
 
   function care() {
@@ -533,7 +535,7 @@
     h.push('<section class="panel form-panel">' + field('교회 이름', input('settings.church', 's', s.church, '예: 은혜교회')) + field('교구·부서 (통합 보고서 제목)', input('settings.district', 's', s.district, '예: 교육국')) + '</section>');
     h.push(sectionHead('보기'));
     h.push('<section class="panel form-panel">' +
-      '<div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }]) + '</div>' +
+      '<div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
       '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
       '<div class="field"><span>머리띠 색</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '교회력 (창조절)' }, { v: 'general', label: '교회력 (일반)' }, { v: 'fixed', label: '초록 고정' }]) +
       '<small class="hint">교회력: 대림절 보라, 성탄·부활 금색, 사순 자주, 성령강림 빨강, 창조절 초록으로 절기마다 바뀝니다.</small></div></section>');

@@ -133,7 +133,100 @@
     };
   }
 
-  var api = { seasonOf: seasonOf, easter: easter, advent1: advent1, SEASONS: SEASONS, yearSegments: yearSegments };
+  /* ---------------------------------------------------------------- 2.1 특별한 날 · 전례색 · 성서정과 */
+  function nearestSunday(dt) { var w = dt.getDay(); return w === 0 ? dt : (w <= 3 ? add(dt, -w) : add(dt, 7 - w)); }
+  function nthSunday(y, m, n) { return add(sundayOnOrAfter(d0(y, m, 1)), 7 * (n - 1)); }
+  function lastSunday(y, m) { return sundayOnOrBefore(d0(y, m + 1, 0)); }
+  /* 달력 한 해(1~12월)의 교회력 큰 날 + 한국 교회 기념 주일. kind: feast | korean */
+  function specialDays(y) {
+    var E = easter(y), list = [
+      { key: 'newyear', name: '신년감사주일', date: sundayOnOrAfter(d0(y, 0, 1)), kind: 'korean' },
+      { key: 'epiphany', name: '주현절', date: d0(y, 0, 6), kind: 'feast' },
+      { key: 'transfiguration', name: '산상변모주일', date: add(E, -49), kind: 'feast' },
+      { key: 'march1', name: '삼일절 기념주일', date: nearestSunday(d0(y, 2, 1)), kind: 'korean' },
+      { key: 'ash', name: '재의 수요일', date: add(E, -46), kind: 'feast' },
+      { key: 'palm', name: '종려주일', date: add(E, -7), kind: 'feast' },
+      { key: 'goodfriday', name: '성금요일', date: add(E, -2), kind: 'feast' },
+      { key: 'easter', name: '부활절', date: E, kind: 'feast' },
+      { key: 'children', name: '어린이주일', date: nthSunday(y, 4, 1), kind: 'korean' },
+      { key: 'parents', name: '어버이주일', date: nthSunday(y, 4, 2), kind: 'korean' },
+      { key: 'ascension', name: '승천일', date: add(E, 39), kind: 'feast' },
+      { key: 'pentecost', name: '성령강림절', date: add(E, 49), kind: 'feast' },
+      { key: 'trinity', name: '삼위일체주일', date: add(E, 56), kind: 'feast' },
+      { key: 'firstfruits', name: '맥추감사주일', date: nthSunday(y, 6, 1), kind: 'korean' },
+      { key: 'liberation', name: '광복절 기념주일', date: nearestSunday(d0(y, 7, 15)), kind: 'korean' },
+      { key: 'reformation', name: '종교개혁주일', date: lastSunday(y, 9), kind: 'korean' },
+      { key: 'thanksgiving', name: '추수감사주일', date: nthSunday(y, 10, 3), kind: 'korean' },
+      { key: 'christking', name: '왕이신 그리스도 주일', date: add(advent1(y), -7), kind: 'feast' },
+      { key: 'advent', name: '대림절 첫 주일', date: advent1(y), kind: 'feast' },
+      { key: 'bible', name: '성서주일', date: nthSunday(y, 11, 2), kind: 'korean' },
+      { key: 'christmaseve', name: '성탄 전야', date: d0(y, 11, 24), kind: 'feast' },
+      { key: 'christmas', name: '성탄절', date: d0(y, 11, 25), kind: 'feast' },
+      { key: 'yearend', name: '송구영신예배', date: d0(y, 11, 31), kind: 'feast' }
+    ];
+    return list.sort(function (a, b) { return a.date - b.date; });
+  }
+  function specialsOn(dt) {
+    dt = strip(dt);
+    return specialDays(dt.getFullYear()).filter(function (x) { return diff(x.date, dt) === 0; });
+  }
+  /* 오늘부터 days일 안의 특별한 날 (오늘 포함) */
+  function upcomingSpecials(dt, days) {
+    dt = strip(dt || new Date());
+    var y = dt.getFullYear();
+    return specialDays(y).concat(specialDays(y + 1)).map(function (x) { x.days = diff(x.date, dt); return x; })
+      .filter(function (x) { return x.days >= 0 && x.days <= days; });
+  }
+  /* 가·나·다해: 대림절에 시작하는 교회력 한 해를 그 끝나는 해 기준으로 3년 주기 */
+  function cycleOf(dt) {
+    var end = liturgicalYearOf(strip(dt)) + 1, m = end % 3;
+    var c = m === 1 ? 'A' : m === 2 ? 'B' : 'C';
+    return { code: c, name: { A: '가해', B: '나해', C: '다해' }[c], year: end };
+  }
+  /* 성서정과(RCL) 날 이름표. 정해진 본문이 없는 평범한 주일은 null */
+  function rclKey(dt) {
+    dt = strip(dt);
+    var y = dt.getFullYear(), m = dt.getMonth(), dd = dt.getDate(), w = dt.getDay(), E = easter(y);
+    var de = diff(dt, E), ad = advent1(y);
+    if (m === 11 && (dd === 24 || dd === 25)) return 'christmas';
+    if (m === 0 && dd === 6) return 'epiphany';
+    if (de === -46) return 'ash-wednesday';
+    if (de === -3) return 'maundy-thursday';
+    if (de === -2) return 'good-friday';
+    if (de === 39) return 'ascension';
+    if (w !== 0) return null;
+    var da = diff(dt, ad);
+    if (da >= 0 && da <= 21) return 'advent-' + (da / 7 + 1);
+    if (da === -7) return 'christ-king';
+    if (m === 11 && dd >= 26 || m === 0 && dd === 1) return 'christmas-1';
+    if (de === -49) return 'transfiguration';
+    if (de >= -42 && de <= -14) return 'lent-' + ((de + 49) / 7);
+    if (de === -7) return 'palm-sunday';
+    if (de === 0) return 'easter';
+    if (de >= 7 && de <= 42) return 'easter-' + (de / 7 + 1);
+    if (de === 49) return 'pentecost';
+    if (de === 56) return 'trinity';
+    if (de < -49) {
+      var j6 = d0(y, 0, 6);
+      if (dt > j6) { var n = Math.ceil(diff(dt, j6) / 7); if (n <= 5) return 'epiphany-' + n; }
+    }
+    return null;
+  }
+  /* 전례색: purple 보라 · white 흰색 · green 초록 · red 빨강 */
+  var COLORS = { purple: { name: '보라', hex: '#6D3FB0' }, white: { name: '흰색', hex: '#C9A227' }, green: { name: '초록', hex: '#2E7D4F' }, red: { name: '빨강', hex: '#B3261E' } };
+  function liturgicalColor(dt, mode) {
+    dt = strip(dt);
+    var k = rclKey(dt), sp = specialsOn(dt).map(function (x) { return x.key; });
+    if (sp.indexOf('march1') >= 0 || sp.indexOf('liberation') >= 0 || sp.indexOf('reformation') >= 0) return 'red';
+    if (k === 'palm-sunday' || k === 'pentecost' || k === 'good-friday') return 'red';
+    if (k === 'epiphany' || k === 'epiphany-1' || k === 'transfiguration' || k === 'trinity' || k === 'christ-king' || k === 'maundy-thursday' || k === 'ascension') return 'white';
+    var key = seasonOf(dt, mode).key;
+    return { advent: 'purple', christmas: 'white', epiphany: 'green', lent: 'purple', holyweek: 'purple', easter: 'white', pentecost: 'red', afterpent: 'green', creation: 'green' }[key] || 'green';
+  }
+
+  var api = { seasonOf: seasonOf, easter: easter, advent1: advent1, SEASONS: SEASONS, yearSegments: yearSegments,
+    liturgicalYearOf: liturgicalYearOf, weekLabel: weekLabel, specialDays: specialDays, specialsOn: specialsOn, upcomingSpecials: upcomingSpecials,
+    cycleOf: cycleOf, rclKey: rclKey, COLORS: COLORS, liturgicalColor: liturgicalColor };
   root.Liturgy = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

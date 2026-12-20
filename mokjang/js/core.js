@@ -145,7 +145,7 @@
     d.updatedAt = raw.updatedAt || d.updatedAt;
     d.settings.church = str(s.church); d.settings.district = str(s.district); d.settings.note = str(s.note);
     d.settings.theme = pick(s.theme, ['auto', 'light', 'dark'], 'auto');
-    d.settings.fontScale = [1, 1.12, 1.25].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1;
+    d.settings.fontScale = [1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1;
     d.settings.seasonMode = pick(s.seasonMode, ['creation', 'general', 'fixed'], 'creation');
     d.settings.cadenceDays = [7, 14, 28, -1].indexOf(Number(s.cadenceDays)) >= 0 ? Number(s.cadenceDays) : 14;
     var lk = s.lock || {};

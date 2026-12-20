@@ -1,0 +1,25 @@
+{
+  "name": "절기 설교 플래너 — 교회력과 성서정과로 한 해 설교 계획",
+  "short_name": "설교 플래너",
+  "description": "교회력·성서정과(가·나·다해)·한국 교회 기념 주일을 따라 한 해 설교와 예배를 계획합니다. 시리즈, 준비 체크, 단톡·인쇄·캘린더 내보내기, 설교 워크벤치와 주고받기. 모든 기록은 기기에만 저장됩니다.",
+  "id": "./",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "ko",
+  "dir": "ltr",
+  "background_color": "#F3F3F6",
+  "theme_color": "#34508F",
+  "categories": ["productivity", "books", "education"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "한 해 보기", "url": "./#/year", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "설교 계획", "url": "./#/plans", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

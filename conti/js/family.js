@@ -1,0 +1,120 @@
+/* =========================================================================
+   교회 앱 가족 — 공통 모듈 (design-system/family.js → 각 앱 js/family.js)
+   - 앱끼리 오가기: 배포 주소(…/mokjang/, …/conti/ …)에서만 옆 앱 링크를 보여 줌
+   - 우편함: 같은 주소(같은 기기·같은 브라우저)에서 앱끼리 계획을 건네줌 (localStorage)
+   - 절기 알림: 다가오는 특별한 날 + 앱마다 맞는 한 줄
+   classic script: window.Family
+   ========================================================================= */
+(function (root) {
+  'use strict';
+
+  var APPS = [
+    { key: 'mokjang', name: '목장 수첩', who: '목자', color: '#2F6B45' },
+    { key: 'conti', name: '찬양 콘티', who: '찬양 인도자', color: '#8A5A12' },
+    { key: 'sermon', name: '설교 워크벤치', who: '설교자', color: '#7A2335' },
+    { key: 'newcomer', name: '새가족 돌봄', who: '새가족 담당', color: '#23607A' },
+    { key: 'planner', name: '절기 설교 플래너', who: '교역자', color: '#34508F' }
+  ];
+
+  function loc() { return root.location || { protocol: '', pathname: '' }; }
+  /* 배포 모양(…/앱키/)일 때만 옆 앱으로 가는 상대 주소가 맞습니다 */
+  function here() {
+    var l = loc();
+    if (!/^https?:$/.test(l.protocol)) return null;
+    var m = String(l.pathname).match(/\/(mokjang|conti|sermon|newcomer|planner)\/(index\.html)?$/);
+    return m ? m[1] : null;
+  }
+  function others(current) {
+    var h = current || here();
+    if (!here()) return [];
+    return APPS.filter(function (a) { return a.key !== h; }).map(function (a) {
+      return { key: a.key, name: a.name, who: a.who, color: a.color, href: '../' + a.key + '/', icon: '../' + a.key + '/icons/icon-192.png' };
+    });
+  }
+
+  /* ---------------------------------------------------------------- 우편함 */
+  var BOX = 'church-apps.mailbox.';
+  function ls() { try { return root.localStorage; } catch (e) { return null; } }
+  /* to 앱에게 묶음을 남김. 같은 받는 이에게 다시 보내면 덮어씀 */
+  function send(to, packet) {
+    var s = ls(); if (!s) return false;
+    try { s.setItem(BOX + to, JSON.stringify(packet)); return true; } catch (e) { return false; }
+  }
+  function peek(me) {
+    var s = ls(); if (!s) return null;
+    try { var raw = s.getItem(BOX + me); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function clear(me) { var s = ls(); if (s) try { s.removeItem(BOX + me); } catch (e) {} }
+
+  /* ---------------------------------------------------------------- 절기 알림 */
+  var TIPS = {
+    mokjang: {
+      newyear: '새해 첫 모임에서 한 해 기도제목을 나눠 보세요',
+      children: '목장 아이들 이름을 불러 축복해 주세요',
+      parents: '목원 부모님을 위해 함께 기도하는 시간을 가져 보세요',
+      thanksgiving: '한 해 감사 제목을 한 사람씩 나눠 보세요',
+      firstfruits: '상반기 감사 제목을 나눠 보세요',
+      easter: '부활의 기쁨을 단톡방에 먼저 전해 보세요',
+      christmas: '성탄 인사를 한 분씩 보내 보세요',
+      yearend: '한 해 동안 함께한 목원에게 감사 인사를 남겨 보세요',
+      _: '모임 안내에 이 날을 함께 알려 주세요'
+    },
+    conti: {
+      palm: '종려주일·고난주간 곡을 미리 골라 두세요',
+      easter: '부활절 곡은 2주 전에 팀과 맞춰 보세요',
+      pentecost: '성령강림절 곡을 미리 준비하세요',
+      thanksgiving: '감사 찬양을 넉넉히 준비하세요',
+      christmas: '성탄 곡과 특송 연습 일정을 잡아 두세요',
+      _: '이 날에 맞는 곡을 콘티에 미리 넣어 두세요'
+    },
+    sermon: {
+      _: '본문과 큰 줄기를 미리 정해 두면 준비가 가벼워집니다'
+    },
+    newcomer: {
+      easter: '새가족을 초대하기 좋은 주일입니다',
+      christmas: '성탄 예배는 새가족 초대에 좋은 때입니다',
+      thanksgiving: '새가족에게 감사 인사를 보내기 좋은 때입니다',
+      newyear: '새해 첫 주일, 새가족에게 안부를 전해 보세요',
+      _: '새가족에게 이 날 예배를 미리 안내해 보세요'
+    },
+    planner: {
+      _: '이 날의 설교 계획을 확인하세요'
+    }
+  };
+  /* 오늘부터 days일 안의 가장 가까운 특별한 날 하나와 앱별 한 줄 */
+  function seasonTip(app, today, days) {
+    var L = root.Liturgy; if (!L || !L.upcomingSpecials) return null;
+    var list = L.upcomingSpecials(today || new Date(), days == null ? 10 : days);
+    if (!list.length) return null;
+    var x = list[0], t = TIPS[app] || {};
+    var when = x.days === 0 ? '오늘' : x.days === 1 ? '내일' : x.days + '일 뒤';
+    return { key: x.key, name: x.name, date: x.date, days: x.days, when: when, tip: t[x.key] || t._ || '' };
+  }
+
+  /* 더보기 화면의 "다른 교회 앱" 목록 (배포 주소에서만). icon: 앱의 아이콘 함수 */
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function listHtml(current, icon) {
+    var list = others(current);
+    if (!list.length) return '';
+    return '<div class="sec-head"><h2>다른 교회 앱</h2></div><ul class="list panel family">' + list.map(function (a) {
+      return '<li><a class="item" href="' + a.href + '"><img class="fam-ico" src="' + a.icon + '" alt="" width="40" height="40"><span class="main"><span class="title">' + esc(a.name) + '</span><span class="meta">' + esc(a.who) + '용 · 같은 기기에 함께 설치해 쓰세요</span></span><span class="end">' + (icon ? icon('right') : '') + '</span></a></li>';
+    }).join('') + '</ul>';
+  }
+  /* 홈 화면의 절기 알림 한 줄 */
+  function tipHtml(app, icon, today) {
+    var t = seasonTip(app, today);
+    if (!t) return '';
+    return '<div class="notice season-tip">' + (icon ? icon('calendar') : '') + '<span><b>' + esc(t.name) + ' · ' + esc(t.when) + '</b> ' + esc(t.tip) + '</span></div>';
+  }
+  /* 백업 알림 기준: 기록이 있고, 백업한 적 없거나 14일이 지났을 때 */
+  function backupDue(lastIso, hasData, today) {
+    if (!hasData) return false;
+    if (!lastIso) return true;
+    var d = new Date(String(lastIso).slice(0, 10) + 'T12:00:00'), t = today || new Date();
+    return (t - d) / 864e5 > 14;
+  }
+
+  var api = { APPS: APPS, here: here, others: others, send: send, peek: peek, clear: clear, seasonTip: seasonTip, TIPS: TIPS, listHtml: listHtml, tipHtml: tipHtml, backupDue: backupDue };
+  root.Family = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);

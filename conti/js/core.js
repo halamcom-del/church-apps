@@ -166,7 +166,7 @@
     var st = d.settings;
     ['team', 'church', 'ccliLicense', 'lastBackupAt'].forEach(function (k) { if (s[k] != null) st[k] = str(s[k]); });
     if (['auto', 'light', 'dark'].indexOf(s.theme) >= 0) st.theme = s.theme;
-    if ([1, 1.12, 1.25].indexOf(Number(s.fontScale)) >= 0) st.fontScale = Number(s.fontScale);
+    if ([1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0) st.fontScale = Number(s.fontScale);
     if (['creation', 'general', 'fixed'].indexOf(s.seasonMode) >= 0) st.seasonMode = s.seasonMode;
     if (s.me) { st.me.name = str(s.me.name); st.me.instrument = str(s.me.instrument); }
     if (s.view) {

@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var SB = root.SB, R = SB.Reports, B = SB.Bible, esc = SB.esc, I = SB.icon, V = SB.Views;
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   var APP_COLOR = { band: '#7A2335', tint: '#D98A98', soft: '#F6E6E9' };
   var WIDE_Q = '(min-width: 1100px)';
 
@@ -187,7 +187,27 @@
   function backupObj() { var o = JSON.parse(JSON.stringify(App.db)); o.exportedAt = SB.now().toISOString(); return o; }
   function backupName() { return '설교워크벤치-백업-' + SB.todayISO() + '.json'; }
   function isBackup(o) { return !!(o && typeof o === 'object' && (o.app === 'sermon-workbench' || (Array.isArray(o.projects) && (o.version === 1 || o.settings)))); }
+  /* 절기 설교 플래너(5호)에서 온 계획 */
+  function takePlans(pkg) {
+    var snap = snapshot(), res = SB.mergePlans(App.db, pkg);
+    App.db.settings.onboarded = true;
+    flush();
+    var msg = [res.added ? '새 설교 ' + res.added + '편' : '', res.updated ? '맞춘 설교 ' + res.updated + '편' : ''].filter(Boolean).join(' · ') || '이미 맞춰져 있습니다';
+    toast('플래너에서 받음: ' + msg, res.added + res.updated ? '되돌리기' : '', function () { restoreSnap(snap); });
+    if (res.ids.length === 1) go('#/s/' + res.ids[0]); else go('#/sermons');
+  }
+  function sendToPlanner() {
+    var list = SB.planWindow(App.db);
+    if (!list.length) { toast('앞으로 3달 안에 보낼 설교가 없습니다'); return; }
+    var pkg = SB.planPack(App.db, list);
+    if (typeof Family !== 'undefined' && Family.here() && Family.send('planner', pkg)) {
+      toast(list.length + '편을 보냈습니다. 절기 플래너를 열면 받습니다', '열기', function () { location.href = '../planner/'; });
+      return;
+    }
+    shareFile(JSON.stringify(pkg), '설교준비-플래너로-' + SB.todayISO() + '.plan.json', 'application/json');
+  }
   function doRestore(obj) {
+    if (SB.isPlanPack(obj)) { takePlans(obj); return; }
     if (R.isPackage(obj)) { importPackage(obj); return; }
     if (!isBackup(obj)) { toast('설교 워크벤치 백업 파일이 아닙니다'); return; }
     var next = SB.normalize(obj), cur = App.db;
@@ -212,6 +232,8 @@
       var objs = [];
       txts.forEach(function (t) { try { objs.push(JSON.parse(t)); } catch (e) {} });
       if (!objs.length) { toast('파일을 읽지 못했습니다 (JSON이 아님)'); return; }
+      var plans = objs.filter(SB.isPlanPack);
+      if (plans.length) { takePlans(plans[0]); return; }
       var pkgs = objs.filter(R.isPackage);
       if (pkgs.length) {
         var all = { format: R.FORMAT, v: 1, from: pkgs[0].from, projects: [].concat.apply([], pkgs.map(function (p) { return p.projects; })) };
@@ -316,6 +338,8 @@
         break;
       }
       case 'pick-restore': { var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.onchange = function () { if (inp.files[0]) handleFiles([inp.files[0]]); }; inp.click(); break; }
+      case 'take-plans': { var box = typeof Family !== 'undefined' && Family.peek('sermon'); if (box) { Family.clear('sermon'); takePlans(box); } break; }
+      case 'to-planner': sendToPlanner(); break;
       case 'backup': {
         var txt = JSON.stringify(backupObj(), null, 1);
         shareFile(txt, backupName(), 'application/json').then(function (ok) { if (ok) { s.lastBackupAt = SB.now().toISOString(); save(); if (App.route.name === 'home' || App.route.name === 'data') refresh(); } });
@@ -524,7 +548,10 @@
     root.addEventListener('hashchange', function () { closeSheet(); if (SB.Pulpit.isOpen()) SB.Pulpit.close(); render(true); });
     if (root.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { applyLook(); });
     root.addEventListener('pagehide', function () { if (SB.Store.hasPending()) SB.Store.flush(App.db); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden && SB.Store.hasPending()) SB.Store.flush(App.db); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && SB.Store.hasPending()) SB.Store.flush(App.db);
+      if (!document.hidden && App.route.name === 'home') refresh(); /* 플래너 우편함 확인 */
+    });
     SB.Store.on(function (kind) { if (kind === 'error') toast('저장하지 못했습니다. 저장 공간을 확인하고 백업 파일을 받아 두세요.'); });
     SB.Pulpit.boot();
 
@@ -538,6 +565,6 @@
     });
   }
 
-  App._test = { applyBind: applyBind, doRestore: doRestore, importPackage: importPackage, findRefs: findRefs, autoQuestions: autoQuestions, refresh: refresh };
+  App._test = { applyBind: applyBind, doRestore: doRestore, importPackage: importPackage, takePlans: takePlans, findRefs: findRefs, autoQuestions: autoQuestions, refresh: refresh };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

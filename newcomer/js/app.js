@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var NC = root.NC, esc = NC.esc, I = NC.icon, V = NC.Views, R = NC.Reports;
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   var APP_COLOR = { band: '#23607A', tint: '#8EC3D6', soft: '#E2EFF4' };
   var WIDE_Q = '(min-width: 1100px)';
 

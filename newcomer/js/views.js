@@ -161,9 +161,11 @@
   function notices() {
     var app = A(), db = app.db, h = '';
     var last = db.settings.lastBackupAt, cnt = db.newcomers.length + db.visits.length;
-    if (cnt >= 3 && (!last || NC.daysBetween(NC.dayOf(last), NC.todayISO()) > 30)) {
-      h += '<button class="notice warn" type="button" data-act="go" data-href="#/data">' + I('alert') + '<span>' + (last ? '마지막 백업이 한 달이 넘었습니다.' : '아직 백업한 적이 없습니다.') + ' 백업 파일을 받아 두세요.</span>' + I('right') + '</button>';
+    if (cnt >= 3 && (!last || NC.daysBetween(NC.dayOf(last), NC.todayISO()) > 14)) {
+      var lockOn = db.settings.lock && db.settings.lock.enabled;
+      h += '<button class="notice warn" type="button" ' + (lockOn ? 'data-act="go" data-href="#/data"' : 'data-act="backup"') + '>' + I('alert') + '<span>' + (last ? '백업한 지 ' + NC.daysBetween(NC.dayOf(last), NC.todayISO()) + '일 지났습니다.' : '아직 백업한 적이 없습니다.') + (lockOn ? ' 눌러서 암호 백업을 받아 두세요.' : ' 누르면 바로 백업 파일을 저장합니다.') + '</span>' + I(lockOn ? 'right' : 'download') + '</button>';
     }
+    h += (typeof Family !== 'undefined' ? Family.tipHtml('newcomer', I) : '');
     if (app.installPrompt && !app.ui.installDismissed) h += '<button class="notice" type="button" data-act="install">' + I('install') + '<span>홈 화면에 설치하면 인터넷이 없어도 바로 열립니다.</span>' + I('right') + '</button>';
     return h;
   }
@@ -404,6 +406,7 @@
       '<ul class="list panel">' + row('#/sunday', 'church', '주일 출석 체크', '새가족이 예배에 오셨는지 한 번에') + row('#/desk', 'tablet', '안내 데스크 모드', '교회 입구 태블릿에서 새가족이 직접 적기') + row('#/reports', 'chart', '보고', '정착 흐름 · 바나바별 · 인쇄 · 단톡방') + '</ul>' +
       '<ul class="list panel">' + row('#/settings', 'sliders', '설정', '교회 · 연락 기준 · 교육 과정 · 글자 크기 · 잠금') + row('#/templates', 'message', '문자 문구', '환영 인사 · 교육 안내 · 만남 요청') +
       row('#/data', 'database', '데이터', '백업 · 암호 백업 · 복원 · 예시') + row('#/help', 'help', '도움말', '자주 묻는 질문 · 목장 수첩과 잇기') + '</ul>' +
+      (typeof Family !== 'undefined' ? Family.listHtml('newcomer', I) : '') +
       '<p class="saved-note">새가족 돌봄 ' + esc(A().VERSION) + ' · 새가족 ' + db.newcomers.length + '명 · 심방 ' + db.visits.length + '건</p></main>';
   }
   function settings() {
@@ -415,7 +418,7 @@
       sectionHead('새가족 교육 과정', '<span class="count">교회 교재 이름으로</span>') + '<section class="panel form-panel">' + s.curriculum.map(function (c, i) {
         return field((i + 1) + '주차', '<input class="input" data-bind="cur.' + i + '" data-id="" value="' + esc(c) + '">');
       }).join('') + '<p class="hint">등록한 날 다음 주일부터 한 주에 한 과씩 날짜를 잡아 드립니다.</p></section>' +
-      sectionHead('보기') + '<section class="panel form-panel"><div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }]) + '</div>' +
+      sectionHead('보기') + '<section class="panel form-panel"><div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
       '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '기기 따라' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
       '<div class="field"><span>머리띠 색</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '교회력(창조절)' }, { v: 'general', label: '교회력(일반)' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div></section>' +
       sectionHead('잠금') + '<section class="panel form-panel"><label class="toggle-row"><span><b>PIN으로 잠그기</b><small>기도제목·건강 정보가 있으니 켜 두기를 권합니다</small></span><span class="switch"><input type="checkbox" data-act-change="lock-toggle"' + (s.lock.enabled ? ' checked' : '') + '><span></span></span></label>' +

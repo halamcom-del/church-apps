@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var MJ = root.MJ, esc = MJ.esc, I = MJ.icon, V = MJ.Views;
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   var APP_COLOR = { band: '#2F6B45', tint: '#7FC49A', soft: '#E3F0E8' };
   var GROUP_KEY = 'mokjang-notebook.group';
 

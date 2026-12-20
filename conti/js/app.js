@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var PC = root.PC, M = PC.Music, R = PC.Reports, esc = PC.esc, I = PC.icon, V = PC.Views;
-  var VERSION = '2.1.0';
+  var VERSION = '2.2.0';
   var APP_COLOR = { band: '#8A5A12', tint: '#E0B062', soft: '#F6ECDB' };
 
   var wide = root.matchMedia && matchMedia('(min-width: 900px)').matches;

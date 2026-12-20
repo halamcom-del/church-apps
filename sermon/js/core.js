@@ -228,7 +228,8 @@
       },
       share: { questions: str(raw.share && raw.share.questions), memo: str(raw.share && raw.share.memo) },
       after: { minutes: parseInt(raw.after && raw.after.minutes, 10) || 0, reflection: str(raw.after && raw.after.reflection), place: str(raw.after && raw.after.place) },
-      received: raw.received && raw.received.from != null ? { from: str(raw.received.from), at: str(raw.received.at) } : null
+      received: raw.received && raw.received.from != null ? { from: str(raw.received.from), at: str(raw.received.at) } : null,
+      planRef: str(raw.planRef)
     };
     if (!status) p.status = guessStatus(p);
     return p;
@@ -247,7 +248,7 @@
     ['preacher', 'church', 'lastBackupAt', 'lastProjectId'].forEach(function (k) { if (s[k] != null) st[k] = str(s[k]); });
     if (['auto', 'light', 'dark'].indexOf(s.theme) >= 0) st.theme = s.theme;
     if (s.theme === 'sepia') st.pulpit.theme = 'sepia';
-    if ([1, 1.12, 1.25].indexOf(Number(s.fontScale)) >= 0) st.fontScale = Number(s.fontScale);
+    if ([1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0) st.fontScale = Number(s.fontScale);
     if (['creation', 'general', 'fixed'].indexOf(s.seasonMode) >= 0) st.seasonMode = s.seasonMode;
     if (s.cpm != null) st.cpm = clampCpm(s.cpm);
     if (s.targetMinutes != null) st.targetMinutes = Math.max(5, Math.min(90, parseInt(s.targetMinutes, 10) || 25));
@@ -463,7 +464,54 @@
     });
   }
 
+  /* ---------------------------------------------------------------- 5호 절기 설교 플래너와 주고받기
+     형식: {format:'church-apps.plan', v:1, from:'planner'|'sermon', items:[{key, planId, sermonRef, date, worshipType, title, scripture, series, bigIdea, status, preacher}]}
+     원고·연구·돌아보기는 절대 보내지 않음. 상태는 앞으로만 감. */
+  var PLAN_FORMAT = 'church-apps.plan';
+  var FROM_PLANNER = { idea: 'idea', study: 'study', draft: 'draft', done: 'ready' };
+  function statusIdx(v) { for (var i = 0; i < STATUS.length; i++) if (STATUS[i].v === v) return i; return 0; }
+  function isPlanPack(o) { return !!(o && o.format === PLAN_FORMAT && Array.isArray(o.items)); }
+  function planPack(db, projects) {
+    return { format: PLAN_FORMAT, v: 1, from: 'sermon', sender: db.settings.preacher || '', exportedAt: now().toISOString(),
+      items: projects.map(function (p) {
+        return { key: p.id, planId: p.planRef || '', sermonRef: p.id, date: p.date, worshipType: p.worshipTypes[0] || '주일예배', title: p.title, scripture: p.scripture,
+          series: p.series, bigIdea: p.bigIdea, status: p.status, preacher: p.preacher };
+      }) };
+  }
+  /* 플래너로 보낼 설교: 지난 1주부터 앞으로 3달 */
+  function planWindow(db) {
+    var t = todayISO(), a = addDays(t, -7), b = addDays(t, 91);
+    return db.projects.filter(function (p) { return p.date >= a && p.date <= b; }).sort(function (x, y) { return x.date.localeCompare(y.date); });
+  }
+  function mergePlans(db, pkg) {
+    var res = { added: 0, updated: 0, skipped: 0, ids: [] };
+    if (!isPlanPack(pkg)) return res;
+    pkg.items.forEach(function (it) {
+      if (!it || !parseISO(str(it.date))) return;
+      var title = str(it.title).trim(), scripture = str(it.scripture).trim(), type = str(it.worshipType) || '주일예배';
+      var st = FROM_PLANNER[it.status] || 'idea';
+      var p = db.projects.filter(function (x) { return (it.planId && x.planRef === it.planId) || (it.sermonRef && x.id === it.sermonRef); })[0] ||
+        db.projects.filter(function (x) { return !x.planRef && x.date === it.date && x.worshipTypes.indexOf(type) >= 0 && (!x.title || !title || x.title === title); })[0];
+      if (p) {
+        var changed = false;
+        function set(k, v) { if (v && !p[k]) { p[k] = v; changed = true; } }
+        if (it.planId && p.planRef !== it.planId) { p.planRef = it.planId; changed = true; }
+        set('title', title); set('scripture', scripture); set('series', str(it.series)); set('bigIdea', str(it.bigIdea));
+        if (statusIdx(st) > statusIdx(p.status) && p.status !== 'preached') { p.status = st; changed = true; }
+        if (changed) { p.updatedAt = now().toISOString(); res.updated++; res.ids.push(p.id); }
+        return;
+      }
+      if (!title && !scripture) { res.skipped++; return; }
+      var n = newProject(db, { title: title, scripture: scripture, date: it.date, worshipTypes: [type], series: str(it.series) });
+      n.bigIdea = str(it.bigIdea); n.status = st; n.planRef = str(it.planId);
+      n.received = { from: '절기 설교 플래너', at: now().toISOString() };
+      db.projects.push(n); res.added++; res.ids.push(n.id);
+    });
+    return res;
+  }
+
   Object.assign(SB, {
+    PLAN_FORMAT: PLAN_FORMAT, isPlanPack: isPlanPack, planPack: planPack, planWindow: planWindow, mergePlans: mergePlans,
     CPM_DEFAULT: CPM_DEFAULT, CPM_MIN: CPM_MIN, CPM_MAX: CPM_MAX, WORSHIP_TYPES: WORSHIP_TYPES, TRADITION_TYPES: TRADITION_TYPES, STATUS: STATUS,
     WORD_PALETTE: WORD_PALETTE, CALIBRATION: CALIBRATION, WD: WD,
     now: now, setNow: setNow, esc: esc, uid: uid, pad: pad, isoOf: isoOf, todayISO: todayISO, parseISO: parseISO, fmtDate: fmtDate, fmtMD: fmtMD,

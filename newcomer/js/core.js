@@ -190,7 +190,7 @@
     d.settings.church = str(s.church != null ? s.church : s.orgName);
     d.settings.pastor = str(s.pastor != null ? s.pastor : s.pastorName);
     d.settings.theme = pick(s.theme, ['auto', 'light', 'dark'], 'auto');
-    d.settings.fontScale = [1, 1.12, 1.25].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1;
+    d.settings.fontScale = [1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1;
     d.settings.seasonMode = pick(s.seasonMode, ['creation', 'general', 'fixed'], 'creation');
     d.settings.contactHours = [24, 48, 72, 96, 120].indexOf(Number(s.contactHours)) >= 0 ? Number(s.contactHours) : 72;
     d.settings.staleDays = [7, 10, 14, 21, 28].indexOf(Number(s.staleDays)) >= 0 ? Number(s.staleDays) : 14;
