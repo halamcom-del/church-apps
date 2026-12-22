@@ -1,10 +1,10 @@
 /* =========================================================================
-   절기 설교 플래너 1.1 — app (상태 · 라우터 · 이벤트 · 시트 · 파일 · PWA)
+   절기 설교 플래너 1.2 — app (상태 · 라우터 · 이벤트 · 시트 · 파일 · PWA)
    ========================================================================= */
 (function (root) {
   'use strict';
   var LP = root.LP, R = LP.Reports, esc = LP.esc, I = LP.icon, V = LP.Views;
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var APP_COLOR = { band: '#34508F', tint: '#9DB0E0', soft: '#E6EBF6' };
 
   var App = LP.App = {
@@ -360,6 +360,9 @@
       } break;
       case 'plan-share': if (p) shareText(p.title || '설교 안내', R.shareText(db, [p], '설교 안내')); break;
       case 'plan-send': if (p) sendTo([p]); break;
+      case 'plan-bulletin': if (p) { flush(); sendToBulletin([p]); } break;
+      case 'bulletin-near': sendToBulletin(LP.bulletinPlans(db)); break;
+      case 'bulletin-file': sendToBulletin(LP.bulletinPlans(db), 'file'); break;
       case 'send-near': sendTo(sendPlans(), 'near'); break;
       case 'send-file': sendTo(sendPlans(), 'file'); break;
       case 'take-mailbox': { var box = root.Family && Family.peek('planner'); if (box) { Family.clear('planner'); takePack(box); } break; }
@@ -409,6 +412,16 @@
       case 'font': s.fontScale = Number(v); save(); applyLook(); refresh(); break;
       case 'season-mode': s.seasonMode = v; save(); applyLook(); refresh(); break;
     }
+  }
+  /* 주보 만들기(7호)로: 같은 기기면 우편함, 아니면 파일 */
+  function sendToBulletin(list, how) {
+    if (!list.length) { toast('앞으로 4주 안에 제목이나 순서를 적은 계획이 없습니다'); return; }
+    var pkg = LP.servicePack(App.db, list);
+    if (how !== 'file' && root.Family && Family.here() && Family.sendFrom('planner', 'bulletin', pkg)) {
+      toast(list.length + '번 예배를 보냈습니다. 주보 만들기를 열면 받습니다', '열기', function () { location.href = '../bulletin/'; });
+      return;
+    }
+    shareFile(JSON.stringify(pkg), R.filename(list.length === 1 ? list[0].date + ' ' + list[0].worshipType : '예배순서-' + LP.todayISO(), 'service.json'), 'application/json');
   }
   function sendTo(list, how) {
     var db = App.db;

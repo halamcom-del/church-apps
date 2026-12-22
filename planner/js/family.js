@@ -13,7 +13,9 @@
     { key: 'conti', name: '찬양 콘티', who: '찬양 인도자', color: '#8A5A12' },
     { key: 'sermon', name: '설교 워크벤치', who: '설교자', color: '#7A2335' },
     { key: 'newcomer', name: '새가족 돌봄', who: '새가족 담당', color: '#23607A' },
-    { key: 'planner', name: '절기 설교 플래너', who: '교역자', color: '#34508F' }
+    { key: 'planner', name: '절기 설교 플래너', who: '교역자', color: '#34508F' },
+    { key: 'edu', name: '교육부서 운영', who: '교육부서 담당', color: '#A8482B' },
+    { key: 'bulletin', name: '주보 만들기', who: '주보 담당', color: '#46525E' }
   ];
 
   function loc() { return root.location || { protocol: '', pathname: '' }; }
@@ -21,7 +23,7 @@
   function here() {
     var l = loc();
     if (!/^https?:$/.test(l.protocol)) return null;
-    var m = String(l.pathname).match(/\/(mokjang|conti|sermon|newcomer|planner)\/(index\.html)?$/);
+    var m = String(l.pathname).match(/\/(mokjang|conti|sermon|newcomer|planner|edu|bulletin)\/(index\.html)?$/);
     return m ? m[1] : null;
   }
   function others(current) {
@@ -45,6 +47,10 @@
     try { var raw = s.getItem(BOX + me); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
   }
   function clear(me) { var s = ls(); if (s) try { s.removeItem(BOX + me); } catch (e) {} }
+  /* 보내는 앱이 여럿인 받는 이(주보 만들기)는 보낸 앱마다 칸을 따로 씀: mailbox.<받는 이>.<보낸 이> */
+  function sendFrom(from, to, packet) { return send(to + '.' + from, packet); }
+  function peekFrom(from, me) { return peek(me + '.' + from); }
+  function clearFrom(from, me) { clear(me + '.' + from); }
 
   /* ---------------------------------------------------------------- 절기 알림 */
   var TIPS = {
@@ -79,6 +85,18 @@
     },
     planner: {
       _: '이 날의 설교 계획을 확인하세요'
+    },
+    edu: {
+      children: '어린이주일 순서와 선물, 봉사자를 미리 확인하세요',
+      christmas: '성탄 발표회 준비와 봉사자 배정을 확인하세요',
+      newyear: '새 학년 교사 배정과 새해 예산안을 확인하세요',
+      thanksgiving: '부서별 감사주일 행사를 확인하세요',
+      _: '부서 행사와 봉사자 배정을 미리 확인하세요'
+    },
+    bulletin: {
+      christmas: '성탄 예배 주보는 인쇄 날짜를 앞당겨 잡아 두세요',
+      yearend: '송구영신·신년 예배 주보까지 함께 준비하세요',
+      _: '이 날 예배 순서와 광고를 미리 확인하세요'
     }
   };
   /* 오늘부터 days일 안의 가장 가까운 특별한 날 하나와 앱별 한 줄 */
@@ -114,7 +132,7 @@
     return (t - d) / 864e5 > 14;
   }
 
-  var api = { APPS: APPS, here: here, others: others, send: send, peek: peek, clear: clear, seasonTip: seasonTip, TIPS: TIPS, listHtml: listHtml, tipHtml: tipHtml, backupDue: backupDue };
+  var api = { APPS: APPS, here: here, others: others, send: send, peek: peek, clear: clear, sendFrom: sendFrom, peekFrom: peekFrom, clearFrom: clearFrom, seasonTip: seasonTip, TIPS: TIPS, listHtml: listHtml, tipHtml: tipHtml, backupDue: backupDue };
   root.Family = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

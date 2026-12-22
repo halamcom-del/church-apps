@@ -1,6 +1,6 @@
-/* 절기 설교 플래너 1.1 — service worker (오프라인 우선)
+/* 절기 설교 플래너 1.2 — service worker (오프라인 우선)
    버전을 올리면 새 캐시를 받고, 앱이 "새 버전" 알림을 띄웁니다. */
-var VERSION = 'planner-1.1.0';
+var VERSION = 'planner-1.2.0';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css',

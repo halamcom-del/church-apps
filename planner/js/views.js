@@ -1,5 +1,5 @@
 /* =========================================================================
-   절기 설교 플래너 1.1 — views (화면 HTML 문자열)
+   절기 설교 플래너 1.2 — views (화면 HTML 문자열)
    모든 사용자 입력은 esc()를 거칩니다.
    data-act = 클릭 동작, data-act-change = 값 바뀜 동작, data-bind = 입력 즉시 저장
    ========================================================================= */
@@ -228,6 +228,7 @@
       field('찬양·찬송 메모', textarea('p.music', p.id, p.music, '찬양팀에 알릴 곡, 특송…', 2)) + '</section>';
     var acts = '<section class="panel form-panel editor-acts">' +
       '<button class="btn block" type="button" data-act="plan-send" data-id="' + esc(p.id) + '">' + I('send') + '설교 워크벤치로 보내기</button>' +
+      '<button class="btn block" type="button" data-act="plan-bulletin" data-id="' + esc(p.id) + '">' + I('send') + '주보 만들기로 보내기</button>' +
       '<button class="btn block" type="button" data-act="plan-share" data-id="' + esc(p.id) + '">' + I('message') + '안내 문구 보내기 (카톡)</button>' +
       '<button class="btn block" type="button" data-act="plan-dup" data-id="' + esc(p.id) + '">' + I('copy') + '다음 주로 복제</button>' +
       '<button class="btn danger block" type="button" data-act="plan-del" data-id="' + esc(p.id) + '">' + I('trash') + '이 계획 지우기</button></section>';
@@ -339,7 +340,7 @@
   function exchange() {
     var app = A(), db = app.db, t = LP.todayISO(), up = LP.plansBetween(db, LP.addDays(t, -7), LP.addDays(t, 91));
     var near = !!(root.Family && Family.here()), box = root.Family && Family.peek('planner');
-    return page(band('bar', '설교 워크벤치와 주고받기', '#/more'),
+    return page(band('bar', '다른 앱과 주고받기', '#/more'),
       '<p class="hint pad">계획한 설교를 <b>설교 워크벤치</b>(3호)로 보내면 설교 준비 칸이 만들어집니다. 워크벤치에서 준비한 설교를 받으면 제목·본문과 준비 단계가 이곳 계획에 맞춰집니다.</p>' +
       sectionHead('보내기', '<span class="count">앞으로 3달 ' + up.length + '편</span>') +
       '<section class="panel form-panel">' +
@@ -351,7 +352,12 @@
       (box && box.items && box.items.length ? '<button class="btn primary block" type="button" data-act="take-mailbox">' + I('inbox') + '설교 워크벤치에서 온 ' + box.items.length + '편 받기</button>' : '') +
       '<label class="btn block file-btn">' + I('upload') + '파일에서 받기 (.plan.json)<input type="file" accept=".json,application/json" data-act-change="import" hidden></label>' +
       '<p class="hint">설교 워크벤치 → 계획 → "플래너로 보내기"로 만든 파일을 고르세요.</p></section>' +
-      (near ? '<a class="btn block" href="../sermon/">' + I('book') + '설교 워크벤치 열기</a>' : ''));
+      (near ? '<a class="btn block" href="../sermon/">' + I('book') + '설교 워크벤치 열기</a>' : '') +
+      sectionHead('주보 만들기로 보내기', '<span class="count">앞으로 4주 ' + LP.bulletinPlans(db).length + '번</span>') +
+      '<section class="panel form-panel">' +
+      (near ? '<button class="btn primary block" type="button" data-act="bulletin-near">' + I('send') + '이 기기의 주보 만들기로 바로 보내기</button>' : '') +
+      '<button class="btn block" type="button" data-act="bulletin-file">' + I('share') + '파일로 보내기 (.service.json)</button>' +
+      '<p class="hint">설교 제목·본문, 예배 순서와 맡은 분이 갑니다. 핵심 메시지와 메모는 보내지 않습니다.</p></section>');
   }
 
   /* ================================================================ 더보기 */
@@ -367,7 +373,7 @@
     return page(band('bar', '더보기', ''),
       '<ul class="list panel">' +
       row('#/export', 'share', '내보내기', '단톡 문구 · 옵시디언 · A4 인쇄 · 캘린더 · 예배 순서 예정표') +
-      row('#/exchange', 'send', '설교 워크벤치와 주고받기', '계획을 보내고, 준비 상황을 받기') +
+      row('#/exchange', 'send', '다른 앱과 주고받기', '설교 워크벤치 · 주보 만들기') +
       row('#/settings', 'sliders', '설정', '설교자 · 예배 이름 · 글자 크기 · 색 · 준비 일정') +
       row('#/data', 'database', '데이터', '백업 · 복원 · 초안 파일 불러오기') +
       row('#/help', 'help', '도움말', '자주 묻는 질문') + '</ul>' +

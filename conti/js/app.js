@@ -1,10 +1,10 @@
 /* =========================================================================
-   찬양 콘티 2.3 — app (상태 · 라우터 · 이벤트 · 시트 · 공유 · PWA)
+   찬양 콘티 2.4 — app (상태 · 라우터 · 이벤트 · 시트 · 공유 · PWA)
    ========================================================================= */
 (function (root) {
   'use strict';
   var PC = root.PC, M = PC.Music, R = PC.Reports, esc = PC.esc, I = PC.icon, V = PC.Views;
-  var VERSION = '2.3.0';
+  var VERSION = '2.4.0';
   var APP_COLOR = { band: '#8A5A12', tint: '#E0B062', soft: '#F6ECDB' };
 
   var wide = root.matchMedia && matchMedia('(min-width: 900px)').matches;
@@ -279,9 +279,21 @@
         '<button class="btn" type="button" data-sheet-act="copy-link">' + I('copy') + '주소 복사</button>' : '') +
         '<button class="btn' + (link ? '' : ' primary') + '" type="button" data-sheet-act="share-file">' + I('file') + '파일로 보내기</button></div>' +
         (PC.servers(db, set).some(function (x) { return x.phone; }) ? '<button class="btn block team-bulk-btn" type="button" data-sheet-act="team-bulk-from-share">' + I('message') + '섬기는 분께 한 분씩 문자</button>' : '') +
+        '<button class="btn block team-bulk-btn" type="button" data-sheet-act="to-bulletin">' + I('file') + '주보 만들기로 곡 순서 보내기</button><p class="hint">주보에는 곡 제목과 찬송가 번호만 갑니다.</p>' +
         '<p class="hint">받는 사람도 이 앱을 같은 주소에서 엽니다. 서버에 아무것도 올라가지 않습니다.</p>';
       $('#sheet .sheet-body').innerHTML = body;
     }, function () { $('#sheet .sheet-body').innerHTML = '<p class="confirm-text">주소를 만들지 못했습니다. 파일로 보내 주세요.</p><button class="btn primary" type="button" data-sheet-act="share-file">' + I('file') + '파일로 보내기</button>'; App._share = { set: set, pkg: pkg }; });
+  }
+  /* 주보 만들기(7호)로: 같은 기기면 우편함, 아니면 파일 */
+  function sendToBulletin(set) {
+    var pkg = PC.Share.songsPack(App.db, [set]);
+    if (!pkg.sets[0].songs.length) { toast('콘티에 곡을 먼저 넣어 주세요'); return; }
+    if (typeof Family !== 'undefined' && Family.here() && Family.sendFrom('conti', 'bulletin', pkg)) {
+      closeSheet();
+      toast('곡 순서를 보냈습니다. 주보 만들기를 열면 받습니다', '열기', function () { location.href = '../bulletin/'; });
+      return;
+    }
+    shareFile(JSON.stringify(pkg), safeName(set.date + ' ' + set.name) + '.songs.json', 'application/json');
   }
   function markSent(set) { if (!set || set.received) return; set.sentAt = PC.now().toISOString(); save(); }
 
@@ -642,6 +654,7 @@
       case 'person-del': closeSheet(); deleteWithUndo('팀원을 삭제했습니다', function () { db.people = db.people.filter(function (p) { return p.id !== id; }); refresh(); }); break;
       case 'share-link': { var sl = App._share.set; shareText(sl.name + ' 콘티', shareMessage()).then(function (ok) { if (ok) { markSent(sl); refresh(); } }); break; }
       case 'copy-link': { var sc = App._share.set; copyText(shareMessage()).then(function (ok) { toast(ok ? '복사했습니다. 카톡에 붙여 넣으세요' : '복사하지 못했습니다'); if (ok) { markSent(sc); refresh(); } }); break; }
+      case 'to-bulletin': if (App._share) sendToBulletin(App._share.set); break;
       case 'share-file': { var c = App._share; Promise.resolve(shareFile(JSON.stringify(c.pkg), safeName(c.set.date + ' ' + c.set.name) + '.conti.json', 'application/json')).then(function (ok) { if (ok !== false) { markSent(c.set); refresh(); } }); break; }
       case 'team-bulk-from-share': { var sb = App._share.set; closeSheet(); setTimeout(function () { teamBulkSheet(sb); }, 60); break; }
       case 'team-send': teamSend(el); break;

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>교육부서 운영</title>
+<meta name="description" content="교육부서의 행사 준비, 예산과 영수증, 봉사자 배정을 챙기는 앱. 모든 기록은 이 기기에만 저장됩니다.">
+<meta name="theme-color" content="#A8482B">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="교육부서 운영">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" class="app" aria-live="off">
+  <div class="boot"><div class="boot-mark"></div><p>교육부서 운영을 여는 중…</p></div>
+</div>
+<nav id="tabbar" class="tabbar" aria-label="주요 화면"></nav>
+<dialog id="sheet" class="sheet" aria-modal="true"></dialog>
+<div id="lock" class="lock" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="printRoot" class="print-root"></div>
+<noscript><p style="padding:24px">교육부서 운영은 자바스크립트가 필요합니다. 브라우저 설정에서 켜 주세요.</p></noscript>
+<script src="js/liturgy.js"></script>
+<script src="js/family.js"></script>
+<script src="js/core.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/exchange.js"></script>
+<script src="js/draft.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/store.js"></script>
+<script src="js/security.js"></script>
+<script src="js/sample.js"></script>
+<script src="js/views.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

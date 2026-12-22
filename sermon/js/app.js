@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var SB = root.SB, R = SB.Reports, B = SB.Bible, esc = SB.esc, I = SB.icon, V = SB.Views;
-  var VERSION = '2.3.0';
+  var VERSION = '2.3.1';
   var APP_COLOR = { band: '#7A2335', tint: '#D98A98', soft: '#F6E6E9' };
   var WIDE_Q = '(min-width: 1100px)';
 

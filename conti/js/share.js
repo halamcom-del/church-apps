@@ -107,5 +107,15 @@
     return { set: set, added: pv.added, updated: pv.updated, same: pv.same, replaced: i >= 0 };
   }
 
-  PC.Share = { FORMAT: FORMAT, pack: pack, encode: encode, decode: decode, linkFor: linkFor, isPackage: isPackage, extractPayload: extractPayload, preview: preview, merge: merge, canZip: canZip };
+  /* 주보 만들기(7호)로 (docs/exchange-주보.md): 곡 제목과 찬송가 번호만. 가사·코드·메모·팀은 넣지 않음 */
+  function hymnNo(title) { var m = String(title).match(/(?:^|[^\d])(\d{1,3})\s*장/); return m ? String(Number(m[1])) : ''; }
+  function songsPack(db, sets) {
+    return { format: 'church-apps.songs', v: 1, from: 'conti', sentAt: PC.now().toISOString(),
+      sets: sets.map(function (s) {
+        return { setId: s.id, date: s.date, worship: s.name, leader: s.leader,
+          songs: s.items.map(function (it) { var x = PC.byId(db.songs, it.songId); return x ? { title: x.title, hymn: hymnNo(x.title) } : null; }).filter(Boolean) };
+      }) };
+  }
+
+  PC.Share = { hymnNo: hymnNo, songsPack: songsPack, FORMAT: FORMAT, pack: pack, encode: encode, decode: decode, linkFor: linkFor, isPackage: isPackage, extractPayload: extractPayload, preview: preview, merge: merge, canZip: canZip };
 })(typeof window !== 'undefined' ? window : globalThis);

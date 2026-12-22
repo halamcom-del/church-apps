@@ -1,5 +1,5 @@
 /* =========================================================================
-   절기 설교 플래너 1.1 — worship (순수 로직: DOM 없음, Node 테스트 가능)
+   절기 설교 플래너 1.2 — worship (순수 로직: DOM 없음, Node 테스트 가능)
    예배 순서 틀 · 지난 순서 복사 · 찬송 겹침 알림 · 찬송 사용 횟수
    연속 강해 나누기(성경 66권 장 수 — 숫자만)
    찬송은 번호만 다룹니다. 가사는 넣지 않습니다.
@@ -31,6 +31,22 @@
     var prev = db.plans.filter(function (x) { return x !== p && x.date < p.date && x.order && x.order.length; })
       .sort(function (a, b) { return b.date.localeCompare(a.date); });
     return prev.filter(function (x) { return x.worshipType === p.worshipType; })[0] || prev[0] || null;
+  }
+
+  /* --------------------------------------------------------------- 주보 만들기(7호)로 (docs/exchange-주보.md)
+     설교 제목·본문·순서·맡은 분만. 핵심 메시지·연구 메모·찬양 메모는 넣지 않음 */
+  function servicePack(db, plans) {
+    return { format: 'church-apps.service', v: 1, from: 'planner', sentAt: LP.now().toISOString(),
+      services: plans.map(function (p) {
+        var s = LP.seriesOf(db, p);
+        return { planId: p.id, date: p.date, worshipType: p.worshipType, title: p.title, scripture: p.scripture, series: s ? s.name : '', preacher: p.preacher, leader: p.leader || '',
+          order: (p.order || []).map(function (x) { return { kind: x.kind, num: x.num, text: x.text, person: x.person }; }) };
+      }) };
+  }
+  /* 주보에 보낼 만한 계획: 오늘부터 4주, 제목·본문·순서 중 하나라도 적힌 것 */
+  function bulletinPlans(db) {
+    var t = LP.todayISO();
+    return LP.plansBetween(db, t, LP.addDays(t, 28)).filter(function (p) { return p.title.trim() || p.scripture.trim() || (p.order && p.order.length); });
   }
 
   /* --------------------------------------------------------------- 요약 */
@@ -152,6 +168,7 @@
 
   Object.assign(LP, {
     ORDER_TEMPLATES: TEMPLATES, templateFor: templateFor, fromTemplate: fromTemplate, copyOrder: copyOrder, lastOrderPlan: lastOrderPlan,
+    servicePack: servicePack, bulletinPlans: bulletinPlans,
     orderSummary: orderSummary, hymnRepeats: hymnRepeats, hymnCounts: hymnCounts,
     BIBLE: BIBLE, bibleBook: book, chapterRef: chapterRef, feastOn: feastOn, chapterGroups: chapterGroups, splitBook: splitBook, makeExpository: makeExpository, MAX_SPLIT: MAX_SPLIT
   });
