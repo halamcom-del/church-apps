@@ -4,8 +4,7 @@
 (function (root) {
   'use strict';
   var MJ = root.MJ, esc = MJ.esc, I = MJ.icon, V = MJ.Views;
-  var VERSION = '2.3.1';
-  var APP_COLOR = { band: '#2F6B45', tint: '#7FC49A', soft: '#E3F0E8' };
+  var VERSION = '2.4.0';
   var GROUP_KEY = 'mokjang-notebook.group';
 
   var App = MJ.App = {
@@ -45,18 +44,18 @@
   /* ---------------------------------------------------------------- look */
   function applyLook() {
     var s = App.db.settings, html = document.documentElement;
-    var dark = s.theme === 'dark' || (s.theme === 'auto' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    /* 'auto' = 종이(밝게), 'device' = 기기 설정을 따름 */
+    var dark = s.theme === 'dark' || (s.theme === 'device' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     html.setAttribute('data-theme', dark ? 'dark' : 'light');
     html.style.setProperty('--fs', s.fontScale);
     App.litMode = s.seasonMode === 'general' ? 'general' : 'creation';
     App.season = root.Liturgy.seasonOf(MJ.now(), App.litMode);
     App.seasonFixed = s.seasonMode === 'fixed';
-    var c = App.seasonFixed ? APP_COLOR : App.season;
-    html.style.setProperty('--season', c.band);
-    html.style.setProperty('--season-tint', c.tint);
-    html.style.setProperty('--season-soft', c.soft);
+    /* 앱 색은 css/face.css가 정하고, 절기 색은 작은 표시에만 */
+    html.style.setProperty('--lit', App.season.band);
+    html.style.setProperty('--lit-tint', App.season.tint);
     var meta = $('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', c.band);
+    if (meta) meta.setAttribute('content', dark ? '#1D4B2E' : '#24613B');
   }
 
   /* ---------------------------------------------------------------- router */

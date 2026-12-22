@@ -30,11 +30,10 @@
   function band(kind, title, back, aside) {
     var app = A(), s = app.season, db = app.db;
     if (kind === 'home') {
-      return '<header class="band home-band"><div class="band-top"><span class="who">' + esc(db.settings.church || '우리 교회') + '</span><span class="app-name">주보 만들기</span></div>' +
-        '<h1>' + esc(app.seasonFixed ? '주보 만들기' : s.label) + '</h1><p class="sub">' + esc(WB.fmtMD(WB.todayISO())) + (app.seasonFixed ? '' : ' · ' + esc(s.countdown)) + '</p>' +
-        (app.seasonFixed ? '' : '<div class="ribbon" role="img" aria-label="교회력 한 해 중 오늘의 위치: ' + esc(s.label) + '">' + s.ribbon.map(function (r) { return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '"></i>'; }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b></div>') + '</header>';
+      return '<header class="band home-band"><div class="hm-top"><span>' + esc([db.settings.church, WB.fmtMD(WB.todayISO())].filter(Boolean).join(' · ')) + '</span>' +
+        (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>') + '</div>' + (db.settings.onboarded || db.bulletins.length ? '' : '<h1>주보 만들기</h1>') + '</header>';
     }
-    return '<header class="band bar-band">' + (back ? '<a class="icon-btn" href="' + esc(back) + '" aria-label="뒤로">' + I('left') + '</a>' : '') + '<h1>' + title + '</h1>' + (aside != null ? aside : app.seasonFixed ? '' : '<span class="season-chip">' + esc(s.label) + '</span>') + '</header>';
+    return '<header class="band bar-band">' + (back ? '<a class="icon-btn" href="' + esc(back) + '" aria-label="뒤로">' + I('left') + '</a>' : '') + '<h1>' + title + '</h1>' + (aside != null ? aside : app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>') + '</header>';
   }
   function page(head, body, cls) { return head + '<main class="view' + (cls ? ' ' + cls : '') + '">' + body + '</main>'; }
 
@@ -59,18 +58,18 @@
   }
   function home() {
     var app = A(), db = app.db, out = [];
-    if (!db.settings.onboarded && !db.bulletins.length) return band('home') + '<main class="view">' + mailNotices() + onboarding() + '</main>';
+    if (!db.settings.onboarded && !db.bulletins.length) return band('home') + '<main class="view hm">' + mailNotices() + onboarding() + '</main>';
     var sun = WB.nextSundayISO(), b = WB.focus(db), last = WB.lastOf(db, '주일예배', sun);
     if (b) {
       var r = WB.readiness(db, b), all = r.todo.length === 0, n = app.ui.allTodo ? 99 : 4;
-      out.push('<section class="panel next-card"><div class="nc-top"><span class="tag season">' + esc(WB.relDay(b.date)) + '</span><span class="nc-date">' + esc(WB.fmtDate(b.date)) + '</span></div><h2 class="nc-title">' + esc(b.name) + ' 주보</h2>' +
+      out.push('<section class="panel next-card desk"><a class="nc-paper" href="#/b/' + esc(b.id) + '/print" aria-label="' + esc(WB.fmtDate(b.date)) + ' 주보 미리보기"><span class="np-in" inert>' + WB.Paper.page(db, b, 1) + '</span></a><div class="nc-top"><span class="tag season">' + esc(WB.relDay(b.date)) + '</span><span class="nc-date">' + esc(WB.fmtDate(b.date)) + '</span></div><h1 class="nc-title">' + esc(b.name) + ' 주보</h1>' +
         '<p class="nc-ref">' + esc([b.sermonTitle, b.sermonText].filter(Boolean).join(' · ') || WB.seasonLabel(b, mode())) + '</p>' +
         '<div class="nc-progress">' + pctBar(r.pct) + '<span>' + (all ? '다 준비되었습니다' : '남은 것 ' + r.todo.length + '가지') + '</span></div>' +
         (all ? '<a class="btn primary big" href="#/b/' + esc(b.id) + '/print">' + I('print') + '미리보고 인쇄하기</a>' : btn('continue', 'pen', '이어서 만들기', 'primary big', idAt(b.id))) +
         (all ? '' : '<ul class="todos">' + r.todo.slice(0, n).map(function (c) { return todoRow(b, c); }).join('') + '</ul>' + (r.todo.length > n ? btn('all-todo', 'down', '남은 것 모두 보기 (' + r.todo.length + ')', 'ghost') : '')) +
         '<div class="nc-actions"><a class="btn" href="#/b/' + esc(b.id) + '/print">' + I('eye') + '미리보기</a><a class="btn" href="#/out/' + esc(b.id) + '">' + I('share') + '인쇄·보내기</a></div></section>');
     } else {
-      out.push('<section class="panel next-card"><div class="nc-top"><span class="tag season">' + esc(WB.relDay(sun)) + '</span><span class="nc-date">' + esc(WB.fmtDate(sun)) + '</span></div><h2 class="nc-title">이번 주 주보가 아직 없습니다</h2>' +
+      out.push('<section class="panel next-card"><div class="nc-top"><span class="tag season">' + esc(WB.relDay(sun)) + '</span><span class="nc-date">' + esc(WB.fmtDate(sun)) + '</span></div><h1 class="nc-title">이번 주 주보가 아직 없습니다</h1>' +
         (last ? '<p class="nc-ref">' + esc(WB.shortMD(last.date)) + ' 주보의 순서와 매주 싣는 광고를 그대로 가져와 시작합니다.</p>' + btn('copy-last', 'copy', '지난 주보에서 시작', 'primary big', idAt(last.id)) + btn('new', 'plus', '다른 예배 틀로 시작', '') :
           '<p class="nc-ref">예배 틀을 고르면 순서가 바로 만들어집니다.</p>' + btn('create', 'plus', '주일 낮 예배 주보 만들기', 'primary big', ' data-v="sunday" data-date="' + sun + '"') + btn('new', 'list', '다른 예배 고르기', '')) + '</section>');
     }
@@ -84,7 +83,7 @@
     if (root.Family && Family.backupDue(lb, real, WB.now())) out.push(btn('backup', 'alert', '<span>' + (lb ? '마지막 백업이 ' + esc(WB.relDay(lb.slice(0, 10))) + '입니다' : '아직 백업한 적이 없습니다') + '. 눌러서 백업 파일을 받아 두세요.</span>' + I('download'), 'notice').replace('class="btn notice"', 'class="notice warn"'));
     if (app.installPrompt) out.push(btn('install', 'install', '<span>홈 화면에 설치하면 앱처럼 바로 열립니다</span>' + I('right'), 'notice').replace('class="btn notice"', 'class="notice"'));
     out.push('<p class="saved-note">적은 내용은 ' + esc(app.storeLabel()) + '에만 저장됩니다</p>');
-    return band('home') + '<main class="view">' + out.join('') + '</main>';
+    return band('home') + '<main class="view hm">' + out.join('') + '</main>';
   }
 
   /* ================================================================ 주보 목록 */
@@ -305,7 +304,7 @@
   }
   function settings() {
     var s = A().db.settings;
-    return page(band('bar', '설정', '#/more'), '<section class="panel form-panel"><div class="field"><span>글자 크기</span>' + seg('font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div><div class="field"><span>교회력</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div></section>' +
+    return page(band('bar', '설정', '#/more'), '<section class="panel form-panel"><div class="field"><span>글자 크기</span>' + seg('font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '종이 (밝게)' }, { v: 'dark', label: '어둡게' }, { v: 'device', label: '기기 설정' }]) + '</div><div class="field"><span>교회력 표시</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '숨기기' }]) + '</div></section>' +
       sec('종이 주보') + '<section class="panel form-panel"><div class="field"><span>제목 글씨체</span>' + seg('print-font', s.printFont, [{ v: 'serif', label: '명조' }, { v: 'sans', label: '고딕' }]) + '</div><p class="hint">기기에 있는 글씨체를 씁니다. 글자 크기는 주보마다 미리보기에서 고릅니다.</p></section>');
   }
   function data() {

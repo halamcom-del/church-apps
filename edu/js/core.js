@@ -189,7 +189,7 @@
     t.fiscalYear = normYear(s.fiscalYear, fiscalYearOf(todayISO(), t.fyStart));
     var tp = isObj(s.templates) ? s.templates : {};
     t.templates = { ask: str(tp.ask, 1000) || SMS.ask, remind: str(tp.remind, 1000) || SMS.remind };
-    t.theme = ['auto', 'light', 'dark'].indexOf(s.theme) >= 0 ? s.theme : 'auto';
+    t.theme = ['auto', 'dark', 'device'].indexOf(s.theme) >= 0 ? s.theme : 'auto';
     t.fontScale = [1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1;
     t.seasonMode = ['creation', 'general', 'fixed'].indexOf(s.seasonMode) >= 0 ? s.seasonMode : 'creation';
     var l = isObj(s.lock) ? s.lock : {};

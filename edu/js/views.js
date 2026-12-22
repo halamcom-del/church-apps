@@ -40,14 +40,24 @@
   /* ================================================================ 머리띠 */
   function band(title, back, aside) {
     var app = A();
-    return '<header class="band bar-band">' + (back ? '<a class="icon-btn" href="' + back + '" aria-label="뒤로">' + I('left') + '</a>' : '') + '<h1>' + title + '</h1>' + (aside != null ? aside : '<span class="season-chip">' + esc(app.seasonFixed ? '' : app.season.label) + '</span>') + '</header>';
+    return '<header class="band bar-band">' + (back ? '<a class="icon-btn" href="' + back + '" aria-label="뒤로">' + I('left') + '</a>' : '') + '<h1>' + title + '</h1>' + (aside != null ? aside : (app.seasonFixed ? '' : '<span class="lit">' + esc(app.season.label) + '</span>')) + '</header>';
   }
   function homeBand(btn) {
     var app = A(), s = app.season, db = app.db, x = db.settings;
-    var ribbon = s.ribbon.map(function (r) { return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '"></i>'; }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b>';
-    return '<header class="band home-band"><div class="band-top"><span class="who">' + esc([x.church, lead(db) ? ED.deptLabel(db, x.dept) : ''].filter(Boolean).join(' · ') || '교육부서') + '</span><span class="app-name">교육부서 운영</span></div>' +
-      '<h1>' + esc(app.seasonFixed ? '교육부서 운영' : s.label) + '</h1><p class="sub">' + esc(ED.fmtMD(ED.todayISO())) + (app.seasonFixed ? '' : ' · ' + esc(s.countdown)) + '</p>' +
-      (app.seasonFixed ? '' : '<div class="ribbon" role="img" aria-label="교회력 한 해 중 오늘의 위치">' + ribbon + '</div>') + (btn ? '<button class="band-btn" type="button" data-act="new-event">' + I('plus') + '행사 만들기</button>' : '') + '</header>';
+    return '<header class="band home-band"><div class="hm-top"><span>' + esc([x.church, lead(db) ? ED.deptLabel(db, x.dept) : ''].filter(Boolean).join(' · ') || '교육부서') + '</span>' + (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>') + '</div>' +
+      (btn ? board(db) + '<button class="band-btn" type="button" data-act="new-event">' + I('plus') + '행사 만들기</button>' : '<h1>교육부서 운영</h1>') + '</header>';
+  }
+  /* 현황판: 앞으로 4주 일정과 올해 예산 */
+  function board(db) {
+    var t = ED.todayISO(), from = ED.addDays(t, -ED.parseISO(t).getDay()), evs = ED.scope(db).events, h = '';
+    for (var i = 0; i < 28; i++) {
+      var d = ED.addDays(from, i), on = evs.filter(function (e) { return e.start <= d && e.end >= d; }), dt = ED.parseISO(d).getDate();
+      var c = (on.length ? 'ev' : '') + (d === t ? ' now' : '') + (d < t ? ' past' : ''), txt = (dt === 1 || !i ? '<small>' + (ED.parseISO(d).getMonth() + 1) + '월</small>' : '') + dt;
+      h += on.length ? '<a class="' + c + '" href="' + (on.length > 1 ? '#/events' : '#/e/' + esc(on[0].id)) + '" aria-label="' + esc(ED.fmtMD(d) + ' ' + on.map(ED.eventTitle).join(', ')) + '">' + txt + '</a>' : '<span class="' + c + '"' + (d === t ? ' aria-label="오늘 ' + dt + '일"' : '') + '>' + txt + '</span>';
+    }
+    var y = db.settings.fiscalYear, m = ED.sum(ED.ofYear(ED.scope(db).budgets, y)), r = m.planned ? Math.round(m.spent / m.planned * 100) : 0;
+    return '<section class="board"><h1>앞으로 4주</h1><div class="bd-cal"><b>일</b><b>월</b><b>화</b><b>수</b><b>목</b><b>금</b><b>토</b>' + h + '</div>' +
+      (m.planned ? '<a class="bd-money" href="#/budget"><span><b>' + y + '년 예산 ' + r + '% 씀</b><small>남은 돈 ' + ED.won(m.planned - m.spent) + '</small></span><i class="bd-bar"><i style="width:' + Math.min(100, r) + '%"></i></i></a>' : '') + '</section>';
   }
   function page(head, body, cls) { return head + '<main class="view' + (cls ? ' ' + cls : '') + '">' + body + '</main>'; }
   function addBtn(act, label, extra) { return '<button class="band-add" type="button" data-act="' + act + '"' + (extra || '') + '>' + I('plus', 'sm') + label + '</button>'; }
@@ -95,7 +105,7 @@
     if (root.Family && Family.backupDue(s.lastBackupAt, ED.hasData(db), ED.now())) out.push('<button class="notice warn" type="button" data-act="' + (s.lock.enabled ? 'backup-enc' : 'backup') + '">' + I('alert') + '<span>' + (s.lastBackupAt ? '마지막 백업이 ' + ED.relDay(s.lastBackupAt) + '입니다' : '아직 백업한 적이 없습니다') + '. 눌러서 백업 파일을 받아 두세요.</span>' + I('download') + '</button>');
     if (app.installPrompt) out.push('<button class="notice" type="button" data-act="install">' + I('install') + '<span>홈 화면에 설치하면 앱처럼 바로 열립니다</span>' + I('right') + '</button>');
     out.push('<p class="saved-note">' + I('lock', 'sm') + ' 모든 기록은 ' + esc(app.storeLabel()) + '에만 저장됩니다</p>');
-    return homeBand(true) + '<main class="view">' + out.join('') + '</main>';
+    return homeBand(true) + '<main class="view hm">' + out.join('') + '</main>';
   }
 
   /* ================================================================ 행사 목록 */
@@ -266,7 +276,7 @@
     var db = A().db, s = db.settings, b = function (k, v, ph) { return '<input class="input" data-bind="settings.' + k + '" data-id="" value="' + esc(v) + '" placeholder="' + esc(ph) + '">'; };
     return page(band('설정', '#/more'), sectionHead('쓰는 방법') + '<section class="panel form-panel">' + seg('set-mode', s.mode, [{ v: 'all', label: '전체를 맡은 교역자' }, { v: 'dept', label: '한 부서 담당' }]) + (s.mode === 'dept' ? field('맡은 부서', select('', depts(db), s.dept, ' data-act-change="set-dept"')) + '<p class="hint">이 부서 것만 보이고, 새로 만드는 것도 모두 이 부서로 들어갑니다.</p>' : '<p class="hint">모든 부서를 보고, 담당자가 보낸 부서 파일을 합칩니다.</p>') + field('이름과 직분', b('pastor', s.pastor, '예: 홍길동 전도사')) + field('교회 이름', b('church', s.church, '예: 예시교회')) + '</section>' +
       sectionHead('회계연도') + '<section class="panel form-panel">' + field('지금 보는 해', select('', yearList(db), s.fiscalYear, ' data-act-change="year"')) + '<div class="field"><span>한 해가 시작되는 달</span>' + seg('set-fy', s.fyStart, [{ v: 1, label: '1월' }, { v: 12, label: '12월' }, { v: 3, label: '3월' }]) + '</div><p class="hint">12월을 고르면 12월에 하는 행사 예산은 다음 해 회계연도로 들어갑니다.</p></section>' +
-      sectionHead('보기') + '<section class="panel form-panel"><div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div><div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '기기 따라' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div><div class="field"><span>머리띠 색</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '교회력(창조절)' }, { v: 'general', label: '교회력(일반)' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div></section>' +
+      sectionHead('보기') + '<section class="panel form-panel"><div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div><div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '밝게' }, { v: 'dark', label: '어둡게' }, { v: 'device', label: '기기 설정' }]) + '</div><div class="field"><span>교회력 표시</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '숨기기' }]) + '</div></section>' +
       sectionHead('잠금') + '<section class="panel form-panel">' + toggle('', 'PIN으로 잠그기', '봉사자 연락처와 예산이 있으니 켜 두기를 권합니다', s.lock.enabled, ' data-act-change="lock-toggle"') + (s.lock.enabled ? '<div class="field"><span>다른 앱에 다녀온 뒤 잠그기</span>' + seg('set-lock-after', s.lock.after, [{ v: 1, label: '1분' }, { v: 5, label: '5분' }, { v: 15, label: '15분' }, { v: 60, label: '1시간' }]) + '</div><button class="btn" type="button" data-act="change-pin">PIN 바꾸기</button>' : '') + '</section>');
   }
   function yearList(db) { var c = ED.fiscalYearOf(ED.todayISO(), db.settings.fyStart), L = ED.years(db); [c - 1, c + 1].forEach(function (y) { if (L.indexOf(y) < 0) L.push(y); }); return L.sort(function (a, b) { return b - a; }).map(function (y) { return { k: y, label: y + '년' }; }); }

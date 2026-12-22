@@ -4,8 +4,7 @@
 (function (root) {
   'use strict';
   var ED = root.ED, esc = ED.esc, I = ED.icon, V = ED.Views, R = ED.Reports, X = ED.Exchange, S = ED.Store, F = V.field;
-  var VERSION = '1.0.0';
-  var APP_COLOR = { band: '#A8482B', tint: '#F0A58C', soft: '#F8E9E3' };
+  var VERSION = '1.1.0';
 
   var App = ED.App = {
     VERSION: VERSION, db: ED.emptyDB(), season: null, seasonFixed: false, installPrompt: null, wide: false, route: { name: 'home', id: '', q: {} },
@@ -32,12 +31,14 @@
 
   /* ---------------------------------------------------------------- look */
   function applyLook() {
-    var s = App.db.settings, html = document.documentElement, dark = s.theme === 'dark' || (s.theme === 'auto' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    var s = App.db.settings, html = document.documentElement, dark = s.theme === 'dark' || (s.theme === 'device' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     html.setAttribute('data-theme', dark ? 'dark' : 'light'); html.style.setProperty('--fs', s.fontScale);
     App.season = root.Liturgy.seasonOf(ED.now(), s.seasonMode === 'general' ? 'general' : 'creation'); App.seasonFixed = s.seasonMode === 'fixed';
-    var c = App.seasonFixed ? APP_COLOR : App.season;
-    html.style.setProperty('--season', c.band); html.style.setProperty('--season-tint', c.tint); html.style.setProperty('--season-soft', c.soft);
-    var meta = $('meta[name="theme-color"]'); if (meta) meta.setAttribute('content', c.band);
+    /* 앱 색은 css/face.css가 정하고, 절기 색은 작은 표시에만 */
+    html.style.setProperty('--lit', App.season.band);
+    html.style.setProperty('--lit-tint', App.season.tint);
+    var meta = $('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#5A2413' : '#9A3D22');
   }
 
   /* ---------------------------------------------------------------- router */

@@ -48,24 +48,33 @@
   }
 
   /* ================================================================ 머리띠 */
+  /* 한 해 교회력 둥근 달력. 맨 위가 대림절, 시계 방향으로 한 해 */
+  function pt(r, f) { var a = f * 2 * Math.PI - Math.PI / 2; return (r * Math.cos(a)).toFixed(1) + ' ' + (r * Math.sin(a)).toFixed(1); }
+  function wheel(s) {
+    var seen = {}, arcs = s.ribbon.map(function (r) {
+      var g = .0022, a = r.from + g, b = r.to - g, mid = (r.from + r.to) / 2, x = Math.cos(mid * 2 * Math.PI - Math.PI / 2), now = s.marker >= r.from && s.marker < r.to;
+      if (b <= a) return '';
+      var p = pt(117, mid).split(' '), name = !seen[r.name] && r.to - r.from > .025 ? '<text x="' + p[0] + '" y="' + (Number(p[1]) + 5) + '" text-anchor="' + (x > .3 ? 'start' : x < -.3 ? 'end' : 'middle') + '"' + (now ? ' class="on"' : '') + '>' + esc(r.name) + '</text>' : '';
+      seen[r.name] = 1;
+      return '<path d="M' + pt(94, a) + 'A94 94 0 ' + (b - a > .5 ? 1 : 0) + ' 1 ' + pt(94, b) + '" stroke="' + r.tint + '"/>' + name;
+    }).join('');
+    return '<a class="wheel" href="#/year" aria-label="오늘은 ' + esc(s.label) + ', ' + esc(s.countdown) + '. 한 해 보기"><svg viewBox="-182 -140 364 280" aria-hidden="true">' + arcs +
+      '<circle class="hub" cx="' + pt(94, s.marker).split(' ')[0] + '" cy="' + pt(94, s.marker).split(' ')[1] + '" r="9"/></svg>' +
+      '<span class="wh-in"><b>' + esc(s.label) + '</b><small>' + esc(s.countdown) + '</small></span></a>';
+  }
+  function yearStrip(s) {
+    return '<span class="year-strip" aria-hidden="true">' + s.ribbon.map(function (r) { return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '"></i>'; }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b></span>';
+  }
   function band(kind, title, back, aside) {
     var app = A(), s = app.season, db = app.db;
     if (kind === 'home') {
-      var ribbon = s.ribbon.map(function (r) {
-        return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '" title="' + esc(r.name) + '"></i>';
-      }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b>';
-      var labels = ['대림', '성탄', '사순', '부활', s.ribbon.some(function (r) { return r.key === 'creation'; }) ? '창조절' : '성령강림 후'];
       var cy = root.Liturgy.cycleOf(LP.now());
-      return '<header class="band home-band">' +
-        '<div class="band-top"><span class="who">' + esc(db.settings.church || db.settings.preacher || '설교 계획') + '</span><span class="app-name">절기 설교 플래너</span></div>' +
-        '<h1>' + esc(app.seasonFixed ? '절기 설교 플래너' : s.label) + '</h1>' +
-        '<p class="sub">' + esc(LP.fmtMD(LP.todayISO())) + ' · 교회력 ' + cy.year + '년 ' + esc(cy.name) + (app.seasonFixed ? '' : ' · ' + esc(s.countdown)) + '</p>' +
-        (app.seasonFixed ? '' : '<div class="ribbon" role="img" aria-label="교회력 한 해 중 오늘의 위치: ' + esc(s.label) + '">' + ribbon + '</div><div class="ribbon-labels" aria-hidden="true">' + labels.map(function (l) { return '<span>' + l + '</span>'; }).join('') + '</div>') +
-        '</header>';
+      return '<header class="band home-band"><div class="hm-top"><span>' + esc(db.settings.church || db.settings.preacher || '절기 설교 플래너') + '</span><span>' + esc(LP.fmtMD(LP.todayISO())) + '</span></div>' +
+        wheel(s) + '<p class="sub">교회력 ' + cy.year + '년 ' + esc(cy.name) + '</p></header>';
     }
     return '<header class="band bar-band">' +
       (back ? '<a class="icon-btn" href="' + back + '" aria-label="뒤로">' + I('left') + '</a>' : '') +
-      '<h1>' + title + '</h1>' + (aside != null ? aside : '<span class="season-chip">' + esc(app.seasonFixed ? '' : s.label) + '</span>') + '</header>';
+      '<h1>' + title + '</h1>' + (aside != null ? aside : (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>')) + yearStrip(s) + '</header>';
   }
   function page(head, body, cls) { return head + '<main class="view' + (cls ? ' ' + cls : '') + '">' + body + '</main>'; }
 
@@ -88,7 +97,7 @@
   function home() {
     var app = A(), db = app.db, out = [];
     var box0 = root.Family && Family.peek('planner');
-    if (!db.settings.onboarded && !db.plans.length) return band('home') + '<main class="view">' + (box0 && box0.items && box0.items.length ? '<button class="notice" type="button" data-act="take-mailbox">' + I('inbox') + '<span><b>설교 워크벤치에서 ' + box0.items.length + '편이 왔습니다.</b> 눌러서 계획으로 받습니다.</span>' + I('right') + '</button>' : '') + onboarding() + '</main>';
+    if (!db.settings.onboarded && !db.plans.length) return band('home') + '<main class="view hm">' + (box0 && box0.items && box0.items.length ? '<button class="notice" type="button" data-act="take-mailbox">' + I('inbox') + '<span><b>설교 워크벤치에서 ' + box0.items.length + '편이 왔습니다.</b> 눌러서 계획으로 받습니다.</span>' + I('right') + '</button>' : '') + onboarding() + '</main>';
     var t = LP.todayISO(), sun = LP.nextSundayISO(t), inf = info(sun);
     var todays = LP.plansOn(db, t).filter(function (p) { return t !== sun; });
     var focus = todays.length ? t : sun, finf = info(focus), fplans = LP.plansOn(db, focus);
@@ -130,7 +139,7 @@
     if (app.installPrompt && !app.ui.installDismissed) out.push('<button class="notice" type="button" data-act="install">' + I('install') + '<span>홈 화면에 설치하면 앱처럼 바로 열립니다</span>' + I('right') + '</button>');
     if (!db.plans.length) out.push(empty('calendar', '아직 계획이 없습니다', '위의 "계획 만들기"로 이번 주일부터 시작하거나, 예시 계획으로 둘러보세요.', '<button class="btn" type="button" data-act="load-sample">' + I('eye') + '예시 계획 넣기</button>'));
     out.push('<p class="saved-note">' + I('lock') + ' 모든 기록은 ' + esc(app.storeLabel()) + '에만 저장됩니다</p>');
-    return band('home') + '<main class="view">' + out.join('') + '</main>';
+    return band('home') + '<main class="view hm">' + out.join('') + '</main>';
   }
 
   /* ================================================================ 한 해 */
@@ -171,7 +180,7 @@
       list.forEach(function (p) { var m = p.date.slice(0, 7); if (!cur || cur.m !== m) { cur = { m: m, items: [] }; groups.push(cur); } cur.items.push(p); });
       body = groups.map(function (g) { return sectionHead(Number(g.m.slice(0, 4)) + '년 ' + Number(g.m.slice(5)) + '월', '<span class="count">' + g.items.length + '편</span>') + '<ul class="list panel">' + g.items.map(function (p) { return planItem(p); }).join('') + '</ul>'; }).join('');
     }
-    return page(band('bar', '설교 계획', '<button class="band-add" type="button" data-act="new-plan">' + I('plus') + '새 계획</button>'), head + body);
+    return page(band('bar', '설교 계획', '', '<button class="band-add" type="button" data-act="new-plan">' + I('plus') + '새 계획</button>'), head + body);
   }
 
   /* ================================================================ 시리즈 */
@@ -393,9 +402,9 @@
       (s.types.length ? '<div class="chips">' + s.types.map(function (x) { return '<button class="chip" type="button" data-act="type-del" data-v="' + esc(x) + '" aria-label="' + esc(x) + ' 지우기">' + esc(x) + ' ' + I('x', 'sm') + '</button>'; }).join('') + '</div>' : '') +
       '<div class="add-row"><input class="input" id="type-new" placeholder="예: 청년부 예배, 금요 찬양의 밤" maxlength="20"><button class="btn" type="button" data-act="type-add">' + I('plus') + '더하기</button></div></section>' +
       sectionHead('보기') +
-      '<section class="panel form-panel"><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
+      '<section class="panel form-panel"><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '밝게' }, { v: 'dark', label: '어둡게' }, { v: 'device', label: '기기 설정' }]) + '</div>' +
       '<div class="field"><span>글자 크기</span>' + seg('font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
-      '<div class="field"><span>교회력</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div>' +
+      '<div class="field"><span>교회력 표시</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '숨기기' }]) + '</div>' +
       '<p class="hint">창조절 포함: 9월 첫 주일부터 대림절 전까지를 창조절로 셉니다.</p></section>' +
       sectionHead('준비 일정') +
       '<section class="panel form-panel"><div class="field"><span>설교일에서 거꾸로 세기</span>' + seg('prep-pace', s.prepPace, [{ v: 'normal', label: '기본' }, { v: 'early', label: '여유 있게' }]) + '</div>' +

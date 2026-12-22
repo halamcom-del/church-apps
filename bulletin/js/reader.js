@@ -8,7 +8,7 @@
   var WB = root.WB, esc = WB.esc, br = WB.br;
 
   var CSS = [
-    '.rd{--rz:1;--rs:#3A2C6E;--rt:#3A2C6E;--bg:#FAF9F6;--card:#fff;--tx:#1C1B22;--mu:#5A5766;--ln:#DEDBD3;min-height:100vh;box-sizing:border-box;background:var(--bg);color:var(--tx);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:calc(19px*var(--rz));line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;padding-bottom:64px}',
+    '.rd{--rz:1;--rs:#3A2C6E;--rt:var(--rs);--bg:#FAF9F6;--card:#fff;--tx:#1C1B22;--mu:#5A5766;--ln:#DEDBD3;min-height:100vh;box-sizing:border-box;background:var(--bg);color:var(--tx);font-family:Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:calc(19px*var(--rz));line-height:1.65;word-break:keep-all;overflow-wrap:anywhere;padding-bottom:64px}',
     '.rd *{box-sizing:border-box}.rd h1,.rd h2,.rd h3,.rd p,.rd ol,.rd ul{margin:0;padding:0}.rd ol,.rd ul{list-style:none}',
     '.rd-top{background:var(--rs);color:#fff;padding:26px 20px 24px}.rd-in{max-width:680px;margin:0 auto}',
     '.rd-top .ch{font-size:.9em;font-weight:700;opacity:.92}.rd-top h1{font-size:1.65em;line-height:1.3;margin:6px 0 4px;letter-spacing:-.02em}.rd-top .dt{font-size:.92em;opacity:.95}',
@@ -57,7 +57,7 @@
       (f.services.length ? '<table><tbody>' + f.services.map(function (d) { return '<tr><th scope="row">' + esc(d.name) + '</th><td>' + esc(d.time) + '</td><td>' + esc(d.place) + '</td></tr>'; }).join('') + '</tbody></table>' : '') +
       '<ul class="rd-info">' + (f.address ? '<li>' + esc(f.address) + '</li>' : '') + (f.phone ? '<li>' + (tel.length >= 7 ? '<a href="tel:' + esc(tel) + '">' + esc(f.phone) + '</a>' : esc(f.phone)) + '</li>' : '') + (f.text ? '<li>' + linkify(f.text) + '</li>' : '') + '</ul>' +
       (f.links.length ? '<div class="rd-links">' + f.links.map(function (l) { return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer nofollow">' + esc(l.label || host(l.url)) + '<small>' + esc(host(l.url)) + '</small></a>'; }).join('') + '</div>' : ''));
-    return '<div class="rd" data-rz="0" style="--rs:' + s.band + ';--rt:' + s.band + ';--rd:' + s.tint + '">' +
+    return '<div class="rd" data-rz="0" style="--rs:' + s.band + ';--rd:' + s.tint + '">' +
       '<header class="rd-top"><div class="rd-in"><div class="ch">' + esc([c.line, c.church].filter(Boolean).join(' ')) + (c.no ? ' · ' + esc(c.no) + (/호$/.test(c.no) ? '' : '호') : '') + '</div><h1>' + esc(c.name) + '</h1><div class="dt">' +
       esc([WB.fmtDate(c.date), WB.timeKo(c.start), c.place].filter(Boolean).join(' · ')) + '</div>' + (c.season ? '<div class="dt">' + esc(c.season) + '</div>' : '') + '</div></header>' +
       '<div class="rd-bar"><div class="rd-in"><div class="rd-nav">' + nav.map(function (n) { return '<button type="button" data-rd="jump" data-v="' + n[0] + '">' + n[1] + '</button>'; }).join('') + '</div>' +

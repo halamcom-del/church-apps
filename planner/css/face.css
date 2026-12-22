@@ -1,0 +1,74 @@
+/* =========================================================================
+   절기 플래너의 얼굴 — "한 해": 남색 하늘에 둥근 교회력 달력
+   app.css 다음에 불러옵니다. 색은 여기 변수로만 고칩니다.
+   --lit / --lit-tint 는 교회력 절기 색(작은 표시에만 씀)
+   ========================================================================= */
+
+:root {
+  --season: #26397C; --season-tint: #8FA5E8; --season-soft: #E3E8F8;
+  --night: #1B2A5C; --gold: #F3CF7A;
+  --ground: #F3F5FB; --surface: #FFFFFF; --surface-2: #EBEFF9; --line: #D8DEEF; --line-strong: #AAB5D6;
+  --ink: #131A33; --ink-2: #3D4766; --ink-3: #58627F;
+  --shadow-1: none; --r-sm: 8px; --r-md: 10px; --r-lg: 12px;
+}
+:root[data-theme="dark"] {
+  --season: #3E55A8; --season-tint: #B0C0F6; --night: #0B1230; --shadow-1: none;
+  --ground: #0F1426; --surface: #182040; --surface-2: #222C52; --line: #2B3661; --line-strong: #4D5B92;
+  --ink: #EFF2FD; --ink-2: #C6CEE8; --ink-3: #9CA7CA;
+}
+
+/* 여러 화면에서 함께 쓰는 손질 */
+.hm-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: var(--t-sm); }
+.hm-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-band { padding-left: var(--s4); padding-right: var(--s4); }
+.home-band:has(+ .view .next-card) { padding-bottom: var(--s3); }
+.view.hm > .next-card { margin-top: 0; }
+.sec-head .link { display: inline-flex; align-items: center; min-height: 40px; margin: -8px 0; }
+.icon-btn.sm { min-height: 36px; }
+.notice.season-tip { border-left-width: 1px; border-left-color: var(--line-strong); }
+.tabbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tabbar a { font-size: 12px; min-height: 60px; }
+.tabbar .dot { font-size: 11px; background: #B3261E; color: #fff; }
+.panel { border: 1px solid var(--line); }
+
+.lit { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; font-size: calc(13px * var(--fs)); font-weight: 650; white-space: nowrap; }
+.lit::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--lit-tint); }
+.band { background: var(--night); color: #fff; transition: none; }
+.band :focus-visible { outline-color: var(--gold); }
+.bar-band { position: sticky; padding-bottom: 14px; }
+.band-add { background: rgba(255,255,255,.16); color: #fff; min-height: 44px; }
+.year-strip { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; margin: 0 !important; max-width: none !important; }
+.year-strip i { position: absolute; top: 0; bottom: 0; }
+.year-strip b { position: absolute; bottom: 0; width: 4px; height: 12px; margin-left: -2px; background: #fff; box-shadow: 0 0 0 2px var(--night); }
+
+/* 둥근 교회력 */
+.home-band { padding-bottom: var(--s4) !important; }
+.wheel { position: relative; display: block; max-width: 420px !important; margin-top: var(--s2); color: #fff; text-decoration: none; }
+.wheel svg { display: block; width: 100%; height: auto; }
+.wheel path { fill: none; stroke-width: 26; }
+.wheel text { fill: #DCE3FA; font-size: 14.5px; font-weight: 600; }
+.wheel text.on { fill: var(--gold); font-weight: 800; }
+.wheel .hub { fill: var(--gold); stroke: var(--night); stroke-width: 3; }
+.wh-in { position: absolute; left: 32%; right: 32%; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.wh-in b { font-size: calc(21px * min(var(--fs), 1.12)); font-weight: 800; line-height: 1.25; letter-spacing: -.02em; text-wrap: balance; }
+.wh-in small { font-size: calc(13px * min(var(--fs), 1.12)); color: var(--gold); font-weight: 650; }
+.home-band .sub { text-align: center; opacity: 1; color: #C9D3F3; margin-top: 0; }
+.sec-head h2 { font-size: var(--t-lg); font-weight: 780; }
+
+/* 색 줄 대신 가는 테두리 */
+.yday.this { box-shadow: none; }
+.yd-plan { border: 1px solid var(--line-strong); }
+.yd-plan.st-study { border-color: var(--st-new); } .yd-plan.st-draft { border-color: var(--st-due); } .yd-plan.st-done { border-color: var(--st-ok); }
+.day-info { border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
+.ord-row.k-sermon { box-shadow: none; background: var(--season-soft); }
+
+/* 아래 메뉴: 밤하늘 */
+.tabbar { background: var(--night); border-top: 0; padding-top: 4px; }
+.tabbar a { color: #BAC5EC; }
+.tabbar a[aria-current="page"], :root[data-theme="dark"] .tabbar a[aria-current="page"] { color: var(--gold); background: transparent; }
+@media (min-width: 1000px) { .tabbar { border-right: 0; } }
+a.btn { text-decoration: none; }
+.tabbar a[aria-current="page"] .dot { box-shadow: 0 0 0 1.5px #fff; }
+.sec-head { margin-bottom: 4px; }
+.nc-actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(128px * var(--fs))), 1fr)); }
+.nc-actions .btn { min-width: 0; }

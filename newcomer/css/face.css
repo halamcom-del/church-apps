@@ -1,0 +1,74 @@
+/* =========================================================================
+   새가족 돌봄의 얼굴 — "길": 청록 들판에 난 길, 둥근 모양, 다섯 정거장
+   app.css 다음에 불러옵니다. 색은 여기 변수로만 고칩니다.
+   --lit / --lit-tint 는 교회력 절기 색(작은 표시에만 씀)
+   ========================================================================= */
+
+:root {
+  --season: #0F5F73; --season-tint: #5FB3C6; --season-soft: #DCEFF3;
+  --field: #CFE6EC; --road: #FFFFFF;
+  --ground: #F4FAFB; --surface: #FFFFFF; --surface-2: #E9F3F5; --line: #D5E5E9; --line-strong: #A3C1C9;
+  --ink: #10272E; --ink-2: #38535B; --ink-3: #506B73;
+  --shadow-1: none; --r-sm: 16px; --r-md: 20px; --r-lg: 26px;
+}
+:root[data-theme="dark"] {
+  --season: #177389; --season-tint: #8AD3E3; --shadow-1: none;
+  --field: #123844; --road: #2A5C6A;
+  --ground: #0C1A1F; --surface: #13262D; --surface-2: #1B343D; --line: #25434D; --line-strong: #41707E;
+  --ink: #EAF6F9; --ink-2: #BDD5DC; --ink-3: #93B1BA;
+}
+
+/* 여러 화면에서 함께 쓰는 손질 */
+.hm-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: var(--t-sm); }
+.hm-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-band { padding-left: var(--s4); padding-right: var(--s4); }
+.home-band:has(+ .view .next-card) { padding-bottom: var(--s3); }
+.view.hm > .next-card { margin-top: 0; }
+.sec-head .link { display: inline-flex; align-items: center; min-height: 40px; margin: -8px 0; }
+.icon-btn.sm { min-height: 36px; }
+.notice.season-tip { border-left-width: 1px; border-left-color: var(--line-strong); }
+.tabbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tabbar a { font-size: 12px; min-height: 60px; }
+.tabbar .dot { font-size: 11px; background: #B3261E; color: #fff; }
+.panel { border: 1px solid var(--line); }
+
+.lit { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 5px 12px; border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: calc(13px * var(--fs)); font-weight: 650; white-space: nowrap; }
+.lit::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--lit); }
+:root[data-theme="dark"] .lit::before { background: var(--lit-tint); }
+.band { background: var(--field); color: var(--ink); transition: none; }
+.bar-band .icon-btn { color: var(--season); }
+:root[data-theme="dark"] .bar-band .icon-btn { color: var(--season-tint); }
+.hm-top { color: var(--ink-2); }
+.home-band { border-radius: 0 0 32px 32px; padding-bottom: var(--s4) !important; }
+.home-band h1 { font-size: calc(26px * var(--fs)); font-weight: 800; margin-top: var(--s4); }
+.band-btn { background: var(--season); color: #fff; box-shadow: none; border-radius: 999px; min-height: 58px; }
+
+/* 정착까지 가는 길 */
+.road { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; margin-top: var(--s3); }
+.road svg { position: absolute; left: calc(-1 * var(--s4)); top: 0; width: calc(100% + 2 * var(--s4)); height: 132px; }
+.road path { fill: none; vector-effect: non-scaling-stroke; }
+.road .rd { stroke: var(--road); stroke-width: 22px; }
+.road .ln { stroke: var(--season-tint); stroke-width: 2px; stroke-dasharray: 7 8; }
+.road button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.road b { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--season); color: #fff; font-size: 22px; font-weight: 800; }
+.road span { padding: 0 6px; border-radius: 8px; font-size: calc(14px * min(var(--fs), 1.25)); font-weight: 700; background: var(--field); }
+.road .none b { background: var(--surface); color: var(--ink-3); box-shadow: inset 0 0 0 2px var(--line-strong); }
+.road .rs-registered { margin-top: 52px; } .road .rs-contacted { margin-top: 22px; } .road .rs-education { margin-top: 48px; } .road .rs-visit { margin-top: 10px; } .road .rs-settled { margin-top: 26px; }
+.road .rs-settled:not(.none) b { box-shadow: 0 0 0 4px var(--road), 0 0 0 6px var(--season); }
+.sec-head h2 { font-size: var(--t-lg); font-weight: 800; }
+.btn, .chip { border-radius: 999px; }
+.btn { padding-left: 18px; padding-right: 18px; }
+.sc-ico, .ico, .nc-ico { border-radius: 50%; }
+.input, .textarea, .select { border-radius: 14px; }
+
+/* 아래 메뉴: 둥근 디딤돌 */
+.tabbar { background: var(--surface); border-top: 0; padding-top: 6px; }
+.tabbar a[aria-current="page"] .i { width: 52px; padding: 3px 14px; height: 28px; border-radius: 999px; background: var(--season); color: #fff; }
+a.btn { text-decoration: none; }
+.tabbar a[aria-current="page"] .dot { box-shadow: 0 0 0 1.5px #fff; }
+/* 단계 이름표: 청록 바탕에서도 읽히게 조금 더 진하게 */
+:root { --stg-registered: #6E5210; --stg-contacted: #1F5680; --stg-education: #4E3F8C; --stg-visit: #91401D; }
+:root[data-theme="dark"] { --stg-registered: #E0B85C; --stg-contacted: #7DB6E0; --stg-education: #B3A6EC; --stg-visit: #F0A07A; }
+:root[data-theme="dark"] .att-row.on .att-mark, :root[data-theme="dark"] .att-row.on .att-mark .i { color: #0C1A1F; }
+.av { white-space: nowrap; }
+.road svg { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }

@@ -51,7 +51,7 @@
   var VIP_LOG_KINDS = [{ k: 'serve', label: '섬긴 일' }, { k: 'pray', label: '기도' }, { k: 'share', label: '모임 나눔' }];
   var VIP_STALE_DAYS = 21;
   var SETTLE_CHECKS = [30, 90];
-  var AV_COLORS = ['#B9473A', '#B07A12', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A', '#5C6B2E', '#A0465E'];
+  var AV_COLORS = ['#B9473A', '#94650A', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A', '#5C6B2E', '#A0465E'];
 
   /* --------------------------------------------------------------- utils */
   var _now = null;
@@ -166,7 +166,7 @@
     d.createdAt = raw.createdAt || d.createdAt;
     d.updatedAt = raw.updatedAt || d.updatedAt;
     d.settings.church = str(s.church); d.settings.district = str(s.district); d.settings.note = str(s.note);
-    d.settings.theme = pick(s.theme, ['auto', 'light', 'dark'], 'auto');
+    d.settings.theme = s.theme === 'light' ? 'auto' : pick(s.theme, ['auto', 'dark', 'device'], 'auto');
     d.settings.fontScale = [1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1;
     d.settings.seasonMode = pick(s.seasonMode, ['creation', 'general', 'fixed'], 'creation');
     d.settings.cadenceDays = [7, 14, 28, -1].indexOf(Number(s.cadenceDays)) >= 0 ? Number(s.cadenceDays) : 14;

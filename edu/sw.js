@@ -1,9 +1,9 @@
 /* 교육부서 운영 1.0 — service worker (오프라인 우선)
    버전을 올리면 새 캐시를 받고, 앱이 "새 버전" 알림을 띄웁니다. */
-var VERSION = 'edu-1.0.0';
+var VERSION = 'edu-1.1.0';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
-  'css/tokens.css', 'css/app.css',
+  'css/tokens.css', 'css/app.css', 'css/face.css',
   'js/liturgy.js', 'js/family.js', 'js/core.js', 'js/templates.js', 'js/exchange.js', 'js/draft.js', 'js/icons.js', 'js/reports.js', 'js/store.js', 'js/security.js', 'js/sample.js', 'js/views.js', 'js/app.js',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
 ];

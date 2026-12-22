@@ -52,7 +52,7 @@
     care: '{이름}님, {교회} {담당}입니다. 요즘 어떻게 지내시는지 안부 여쭙니다. 기도할 일이 있으면 편하게 알려 주세요. 주일에 반갑게 뵙기를 기다리겠습니다.'
   };
   var TEMPLATE_LABELS = { welcome: '환영 인사', education: '교육 안내', meet: '만남 요청', care: '안부' };
-  var AV_COLORS = ['#B9473A', '#B07A12', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A', '#5C6B2E', '#A0465E'];
+  var AV_COLORS = ['#B9473A', '#94650A', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A', '#5C6B2E', '#A0465E'];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
 
   /* --------------------------------------------------------------- utils */
@@ -211,7 +211,7 @@
     d.updatedAt = str(src.updatedAt || (src.meta && src.meta.updatedAt)) || d.updatedAt;
     d.settings.church = str(s.church != null ? s.church : s.orgName);
     d.settings.pastor = str(s.pastor != null ? s.pastor : s.pastorName);
-    d.settings.theme = pick(s.theme, ['auto', 'light', 'dark'], 'auto');
+    d.settings.theme = s.theme === 'light' ? 'auto' : pick(s.theme, ['auto', 'dark', 'device'], 'auto');
     d.settings.fontScale = [1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0 ? Number(s.fontScale) : 1;
     d.settings.seasonMode = pick(s.seasonMode, ['creation', 'general', 'fixed'], 'creation');
     d.settings.contactHours = [24, 48, 72, 96, 120].indexOf(Number(s.contactHours)) >= 0 ? Number(s.contactHours) : 72;

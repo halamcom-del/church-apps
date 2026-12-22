@@ -116,28 +116,36 @@
   }
 
   /* ================================================================ band */
+  /* 수첩 첫 장: 식구 이름. 먼저 연락할 분은 형광펜으로 */
+  var ROLL_MAX = 12;
+  function roll(db, g) {
+    var list = MJ.groupMembers(db, g.id);
+    if (!list.length) return '<ul class="roll"><li><button type="button" data-act="new-member">' + I('plus', 'sm') + '<b>첫 식구 적기</b></button></li></ul>';
+    var care = {}, n = 0;
+    MJ.careQueue(db, g.id).forEach(function (c) { if (c.top.level === 'urgent' || c.top.level === 'due') { care[c.member.id] = c.top.tag; n++; } });
+    var show = list.length > ROLL_MAX ? list.slice(0, ROLL_MAX - 1) : list;
+    return '<ul class="roll" aria-label="목장 식구">' + show.map(function (m) {
+      var note = m.role !== '목원' ? m.role : m.status === '쉼' ? '쉼' : '';
+      return '<li><button type="button" data-act="open-member" data-id="' + esc(m.id) + '"' + (care[m.id] ? ' aria-label="' + esc(m.name + (note ? ', ' + note : '') + ', 먼저 연락할 분: ' + care[m.id]) + '"' : '') + '><b' + (care[m.id] ? ' class="mk"' : '') + '>' + esc(m.name) + '</b>' + (note ? '<small>' + esc(note) + '</small>' : '') + '</button></li>';
+    }).join('') + (show.length < list.length ? '<li><a href="#/members">모두 보기 (' + list.length + '명)</a></li>' : '') + '</ul>' +
+      (n ? '<p class="roll-key"><i>형광펜</i> 그은 ' + n + '명은 먼저 연락할 분입니다</p>' : '');
+  }
   function band(kind, title, back) {
     var app = A(), s = app.season, g = app.curGroup(), db = app.db;
-    var who = [db.settings.church, g ? g.name : ''].filter(Boolean).join(' · ') || '목장 수첩';
+    var lit = app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>';
     if (kind === 'home') {
       var mt = g ? MJ.meetingsDesc(db, g.id).filter(function (m) { return m.date === MJ.todayISO(); })[0] : null;
-      var ribbon = s.ribbon.map(function (r) {
-        return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '" title="' + esc(r.name) + '"></i>';
-      }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b>';
-      var labels = ['대림', '성탄', '사순', '부활', s.ribbon.some(function (r) { return r.key === 'creation'; }) ? '창조절' : '성령강림 후'];
       return '<header class="band home-band">' +
-        '<div class="band-top"><button class="who-btn" data-act="pick-group" type="button">' + esc(who) + I('down', 'sm') + '</button>' +
-        '<span class="app-name">목장 수첩</span></div>' +
-        '<h1>' + esc(app.seasonFixed ? (g ? g.name : '목장 수첩') : s.label) + '</h1>' +
-        '<p class="sub">' + esc(MJ.fmtMD(MJ.todayISO())) + (app.seasonFixed ? '' : ' · ' + esc(s.countdown)) + '</p>' +
-        (app.seasonFixed ? '' : '<div class="ribbon" role="img" aria-label="교회력 한 해 중 오늘의 위치: ' + esc(s.label) + '">' + ribbon + '</div><div class="ribbon-labels" aria-hidden="true">' + labels.map(function (l) { return '<span>' + l + '</span>'; }).join('') + '</div>') +
-        (g ? '<button class="band-btn" data-act="' + (mt ? 'open-meeting' : 'new-meeting') + '"' + (mt ? ' data-id="' + esc(mt.id) + '"' : '') + ' type="button">' + I(mt ? 'edit' : 'plus') + (mt ? '오늘 모임 이어서 기록' : '오늘 모임 기록하기') + '</button>' : '') +
+        '<div class="nb-top"><span>' + esc(MJ.fmtMD(MJ.todayISO())) + '</span>' + lit + '</div>' +
+        (g ? '<button class="nb-name" data-act="pick-group" type="button" aria-label="' + esc(g.name) + ', 목장 바꾸기"><h1>' + esc(g.name) + '</h1>' + I('down') + '</button>' + roll(db, g) +
+          '<button class="band-btn" data-act="' + (mt ? 'open-meeting' : 'new-meeting') + '"' + (mt ? ' data-id="' + esc(mt.id) + '"' : '') + ' type="button">' + I(mt ? 'edit' : 'plus') + (mt ? '오늘 모임 이어서 기록' : '오늘 모임 기록하기') + '</button>'
+          : '<h1>목장 수첩</h1>') +
         '</header>';
     }
     return '<header class="band bar-band">' +
       (back ? '<a class="icon-btn" href="' + back + '" aria-label="뒤로">' + I('left') + '</a>' : '') +
       '<h1>' + title + '</h1>' +
-      '<span class="season-chip">' + esc(app.seasonFixed ? (g ? g.name : '') : s.label) + '</span></header>';
+      lit + '</header>';
   }
 
   /* ================================================================ onboarding */
@@ -161,7 +169,7 @@
   /* ================================================================ home */
   function home() {
     var app = A(), db = app.db, g = app.curGroup();
-    if (!g) return band('home') + '<main class="view">' + onboarding() + '</main>';
+    if (!g) return band('home') + '<main class="view nb">' + onboarding() + '</main>';
     var h = [];
     var miss = MJ.missingMeeting(db, g);
     if (miss) {
@@ -212,9 +220,8 @@
       h.push('<div class="panel chart" role="img" aria-label="최근 ' + last8.length + '회 출석률">');
       last8.forEach(function (mt) {
         var r = MJ.rateOf(mt);
-        var col = root.Liturgy && !app.seasonFixed ? root.Liturgy.seasonOf(MJ.parseISO(mt.date), app.litMode).tint : 'var(--season-tint)';
         h.push('<button class="col" data-act="open-meeting" data-id="' + esc(mt.id) + '" type="button"><span class="val">' + (r == null ? '–' : r) + '</span>' +
-          '<span class="bar"><i style="height:' + (r == null ? 2 : Math.max(4, r)) + '%;background:' + col + '"></i></span><span class="cap">' + MJ.fmtShort(mt.date) + '</span></button>');
+          '<span class="bar"><i style="height:' + (r == null ? 2 : Math.max(4, r)) + '%"></i></span><span class="cap">' + MJ.fmtShort(mt.date) + '</span></button>');
       });
       h.push('</div>');
     }
@@ -229,7 +236,7 @@
     if (app.installPrompt && !app.ui.installDismissed) {
       h.push('<div class="notice">' + I('install') + '<span><b>홈 화면에 설치하면</b> 앱처럼 바로 열리고 인터넷 없이도 씁니다.</span><button class="btn sm primary" data-act="install" type="button">설치</button></div>');
     }
-    return band('home') + '<main class="view">' + h.join('') + '</main>';
+    return band('home') + '<main class="view nb">' + h.join('') + '</main>';
   }
 
   /* ================================================================ meetings */
@@ -508,7 +515,7 @@
       ['#/reports', 'file', '보고서 · 공유', '카톡 요약, 주간·월간 보고, 옵시디언, AI 브리프'],
       ['#/templates', 'message', '메시지 문구', '결석 안부·생일·새가족 환영·모임 안내·정착 안부·기념일·추모일'],
       ['#/groups', 'layers', '목장 관리', db.groups.length + '개 목장 · 요일·시간·장소'],
-      ['#/settings', 'sliders', '설정', '글자 크기, 화면, 절기 색, 잠금'],
+      ['#/settings', 'sliders', '설정', '글자 크기, 화면, 교회력 표시, 잠금'],
       ['#/data', 'database', '데이터 · 백업', '백업·복원, 엑셀 명단, 캘린더 내보내기'],
       ['#/help', 'help', '도움말', '사용법과 홈 화면 설치 방법']
     ];
@@ -603,9 +610,9 @@
     h.push(sectionHead('보기'));
     h.push('<section class="panel form-panel">' +
       '<div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
-      '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
-      '<div class="field"><span>머리띠 색</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '교회력 (창조절)' }, { v: 'general', label: '교회력 (일반)' }, { v: 'fixed', label: '초록 고정' }]) +
-      '<small class="hint">교회력: 대림절 보라, 성탄·부활 금색, 사순 자주, 성령강림 빨강, 창조절 초록으로 절기마다 바뀝니다.</small></div></section>');
+      '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '종이 (밝게)' }, { v: 'dark', label: '어둡게' }, { v: 'device', label: '기기 설정' }]) + '</div>' +
+      '<div class="field"><span>교회력 표시</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '숨기기' }]) +
+      '<small class="hint">화면 위쪽에 지금 절기 이름과 가는 색 줄을 작게 보여 줍니다.</small></div></section>');
     h.push(sectionHead('돌봄'));
     h.push('<section class="panel form-panel"><div class="field"><span>기본 연락 주기 (이 기간 동안 만나거나 연락하지 않으면 홈에 표시)</span>' +
       seg('set-cadence', s.cadenceDays, MJ.CADENCES) + '</div></section>');
@@ -715,7 +722,7 @@
       ['홈 화면에 설치하기', '<b>안드로이드(크롬/삼성 인터넷)</b>: 주소창 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치".<br><b>아이폰(사파리)</b>: 아래 공유 버튼 → "홈 화면에 추가".<br>설치하면 인터넷이 없어도 열립니다.'],
       ['기록은 어디에 저장되나요?', '이 휴대폰의 브라우저 안에만 저장되고 어떤 서버로도 보내지 않습니다. 그래서 휴대폰을 바꾸거나 브라우저 데이터를 지우면 사라집니다. 한 달에 한 번 <b>데이터 → 백업 파일 저장</b>을 해 두세요.'],
       ['다른 휴대폰으로 옮기려면?', '지금 휴대폰에서 백업 파일을 저장(또는 "백업 파일 보내기"로 나에게 전송)하고, 새 휴대폰에서 앱을 연 뒤 <b>데이터 → 백업에서 복원</b>을 누르세요.'],
-      ['절기 색이 바뀌는 이유', '머리띠 색은 교회력을 따릅니다. 대림절은 보라, 성탄·부활은 금색, 사순절은 자주, 성령강림절은 빨강, 창조절은 초록입니다. 설정에서 고정 색으로 바꿀 수 있습니다.'],
+      ['절기 표시의 색이 바뀌는 이유', '화면 위쪽의 작은 절기 표시만 교회력을 따라 색이 바뀝니다. 대림절은 보라, 성탄·부활은 금색, 사순절은 자주, 성령강림절은 빨강, 창조절은 초록입니다. 설정의 "교회력 표시"에서 숨길 수 있습니다.'],
       ['새가족 돌봄(4호)에서 파일을 받았어요', '담당 교역자가 보낸 "목장으로-…mokjang.json" 파일은 데이터 · 백업 → "백업 복원 · 받은 파일 열기"로 엽니다. 목장을 고르면 새가족 목원으로 들어가고, 지금 기록은 바뀌지 않습니다. 같은 분이 이미 있으면 건너뜁니다.'],
       ['여러 분께 한 번에 문자를 보내려면?', '홈의 <b>한 분씩 문자</b>(모임 안내)나 "오늘 챙길 사람" 옆 <b>차례로 문자</b>를 누르세요. 이름마다 "보내기"를 누르면 그분 이름이 들어간 문자 창이 열리고, 보내고 돌아와 다음 분을 누르면 됩니다. 안부·생일 문자는 연락 기록도 함께 남습니다.'],
       ['목원 사진을 넣으려면?', '목원 화면 위쪽 이름 동그라미를 누르고 사진을 찍거나 고르세요. 작게 줄여서 이 기기에만 저장하고, 보고서·카톡 요약·명단 파일에는 들어가지 않습니다. 백업 파일에는 함께 들어갑니다.'],

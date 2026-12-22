@@ -76,24 +76,26 @@
   }
 
   /* ================================================================ band */
+  /* 정착까지 가는 길: 다섯 정거장에 지금 몇 분이 계신지 */
+  function road(active) {
+    return '<div class="road"><svg viewBox="0 0 360 132" preserveAspectRatio="none" aria-hidden="true"><path class="rd" d="M-8 92C14 92 18 76 36 76S84 46 108 46S156 72 180 72S228 34 252 34S300 50 324 50S352 44 370 34"/><path class="ln" d="M-8 92C14 92 18 76 36 76S84 46 108 46S156 72 180 72S228 34 252 34S300 50 324 50S352 44 370 34"/></svg>' +
+      NC.STAGES.map(function (t) {
+        var c = active.filter(function (n) { return n.stage === t.k; }).length;
+        return '<button type="button" class="rs-' + t.k + (c ? '' : ' none') + '" data-act="go" data-href="#/people?stage=' + t.k + '" aria-label="' + esc(t.label) + ' ' + c + '명 보기"><b>' + c + '</b><span>' + esc(t.short) + '</span></button>';
+      }).join('') + '</div>';
+  }
   function band(kind, title, back, aside) {
     var app = A(), s = app.season, db = app.db;
     if (kind === 'home') {
-      var ribbon = s.ribbon.map(function (r) {
-        return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '" title="' + esc(r.name) + '"></i>';
-      }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b>';
-      var labels = ['대림', '성탄', '사순', '부활', s.ribbon.some(function (r) { return r.key === 'creation'; }) ? '창조절' : '성령강림 후'];
-      return '<header class="band home-band">' +
-        '<div class="band-top"><span class="who">' + esc([db.settings.church, db.settings.pastor].filter(Boolean).join(' · ') || '새가족 돌봄') + '</span><span class="app-name">새가족 돌봄</span></div>' +
-        '<h1>' + esc(app.seasonFixed ? '새가족 돌봄' : s.label) + '</h1>' +
-        '<p class="sub">' + esc(NC.fmtMD(NC.todayISO())) + (app.seasonFixed ? '' : ' · ' + esc(s.countdown)) + '</p>' +
-        (app.seasonFixed ? '' : '<div class="ribbon" role="img" aria-label="교회력 한 해 중 오늘의 위치: ' + esc(s.label) + '">' + ribbon + '</div><div class="ribbon-labels" aria-hidden="true">' + labels.map(function (l) { return '<span>' + l + '</span>'; }).join('') + '</div>') +
-        (db.settings.onboarded ? '<button class="band-btn" data-act="new-nc" type="button">' + I('userplus') + '새가족 등록</button>' : '') +
-        '</header>';
+      var act = db.newcomers.filter(function (n) { return n.status === 'active'; }), some = db.settings.onboarded && (db.newcomers.length || db.visits.length);
+      return '<header class="band home-band"><div class="hm-top"><span>' + esc([db.settings.church, NC.fmtMD(NC.todayISO())].filter(Boolean).join(' · ')) + '</span>' +
+        (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>') + '</div>' +
+        '<h1>' + (some ? '정착까지 함께 걷는 ' + act.length + '명' : '새가족 돌봄') + '</h1>' + (some ? road(act) : '') +
+        (db.settings.onboarded ? '<button class="band-btn" data-act="new-nc" type="button">' + I('userplus') + '새가족 등록</button>' : '') + '</header>';
     }
     return '<header class="band bar-band">' +
       (back ? '<a class="icon-btn" href="' + back + '" aria-label="뒤로">' + I('left') + '</a>' : '') +
-      '<h1>' + title + '</h1>' + (aside || '<span class="season-chip">' + esc(app.seasonFixed ? (db.settings.church || '') : s.label) + '</span>') + '</header>';
+      '<h1>' + title + '</h1>' + (aside || (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>')) + '</header>';
   }
 
   /* ================================================================ 처음 */
@@ -116,7 +118,7 @@
     var app = A(), db = app.db;
     if (!db.settings.onboarded) return onboarding();
     var alerts = NC.computeAlerts(db);
-    var h = band('home') + '<main class="view">';
+    var h = band('home') + '<main class="view hm">';
     if (!db.newcomers.length && !db.visits.length) {
       h += empty('sprout', '아직 등록한 새가족이 없습니다', '주일에 오신 분을 "새가족 등록"으로 적어 주세요. 교회 입구 태블릿에서는 "안내 데스크 모드"를 쓰면 새가족이 직접 적을 수 있습니다.',
         '<div class="ob-alt"><button class="btn primary" data-act="new-nc" type="button">' + I('userplus') + '새가족 등록</button><button class="btn" data-act="go" data-href="#/desk" type="button">' + I('tablet') + '안내 데스크 모드</button></div>') +
@@ -134,13 +136,7 @@
     var sz = NC.snoozedList(db);
     if (sz.length) h += '<button class="btn ghost sm more-btn" type="button" data-act="go" data-href="#/people?snoozed=1">' + I('clock', 'sm') + '미뤄 둔 분 ' + sz.length + '명 · 가장 빠른 날 ' + esc(NC.fmtShort(sz[0].snoozeUntil)) + '</button>';
 
-    /* 흐름 */
     var active = db.newcomers.filter(function (n) { return n.status === 'active'; });
-    h += sectionHead('정착 흐름', '<a class="link" href="#/people">모두 보기</a>');
-    h += '<div class="panel stage-strip">' + NC.STAGES.map(function (s) {
-      var c = active.filter(function (n) { return n.stage === s.k; }).length;
-      return '<button type="button" class="ss st-' + s.k + '" data-act="go" data-href="#/people?stage=' + s.k + '"><b>' + c + '</b><span>' + esc(s.short) + '</span></button>';
-    }).join('') + '</div>';
 
     /* 주일 출석 */
     var lastSun = NC.recentSundays(1)[0], came = active.filter(function (n) { return NC.attended(n, lastSun); }).length;
@@ -500,8 +496,8 @@
         return field((i + 1) + '주차', '<input class="input" data-bind="cur.' + i + '" data-id="" value="' + esc(c) + '">');
       }).join('') + '<p class="hint">등록한 날 다음 주일부터 한 주에 한 과씩 날짜를 잡아 드립니다.</p></section>' +
       sectionHead('보기') + '<section class="panel form-panel"><div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
-      '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '기기 따라' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
-      '<div class="field"><span>머리띠 색</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '교회력(창조절)' }, { v: 'general', label: '교회력(일반)' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div></section>' +
+      '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '밝게' }, { v: 'dark', label: '어둡게' }, { v: 'device', label: '기기 설정' }]) + '</div>' +
+      '<div class="field"><span>교회력 표시</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '숨기기' }]) + '</div></section>' +
       sectionHead('잠금') + '<section class="panel form-panel"><label class="toggle-row"><span><b>PIN으로 잠그기</b><small>기도제목·건강 정보가 있으니 켜 두기를 권합니다</small></span><span class="switch"><input type="checkbox" data-act-change="lock-toggle"' + (s.lock.enabled ? ' checked' : '') + '><span></span></span></label>' +
       (s.lock.enabled ? '<div class="field"><span>다른 앱에 다녀온 뒤 잠그기</span>' + seg('set-lock-after', s.lock.after, [{ v: 1, label: '1분' }, { v: 5, label: '5분' }, { v: 15, label: '15분' }, { v: 60, label: '1시간' }]) + '</div><button class="btn" type="button" data-act="change-pin">PIN 바꾸기</button>' : '') +
       '<label class="toggle-row"><span><b>데스크 모드에서 개인정보 동의 받기</b><small>새가족이 직접 적을 때 동의 상자를 보여 줍니다</small></span><span class="switch"><input type="checkbox" data-bind="settings.deskConsent" data-id=""' + (s.deskConsent ? ' checked' : '') + '><span></span></span></label></section>' +

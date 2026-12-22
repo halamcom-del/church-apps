@@ -153,7 +153,7 @@
     if (isV1(raw)) return fromV1(raw.data && Array.isArray(raw.data.entries) ? raw.data : raw);
     var d = emptyDB(), s = raw.settings || {}, st = d.settings;
     ['church', 'preacher', 'lastBackupAt', 'lastSentAt'].forEach(function (k) { if (s[k] != null) st[k] = str(s[k]); });
-    if (['auto', 'light', 'dark'].indexOf(s.theme) >= 0) st.theme = s.theme;
+    if (['auto', 'light', 'dark', 'device'].indexOf(s.theme) >= 0) st.theme = s.theme === 'light' ? 'auto' : s.theme;
     if ([1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0) st.fontScale = Number(s.fontScale);
     if (['creation', 'general', 'fixed'].indexOf(s.seasonMode) >= 0) st.seasonMode = s.seasonMode;
     st.types = (Array.isArray(s.types) ? s.types : []).map(function (x) { return str(x).trim(); }).filter(function (x, i, a) { return x && WORSHIP_TYPES.indexOf(x) < 0 && a.indexOf(x) === i; });

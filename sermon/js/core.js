@@ -52,7 +52,7 @@
     '오늘 우리가 받은 은혜를 이웃과 나누며 한 주를 살아가기를 바랍니다',
     '주님의 평안이 우리 가정과 일터와 교회 위에 머물기를 기도합니다'
   ];
-  var AV_COLORS = ['#B9473A', '#B07A12', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A'];
+  var AV_COLORS = ['#B9473A', '#94650A', '#3F7A4E', '#2F6FA0', '#5A4A9A', '#8A3F7A', '#2E7C7C', '#7A5A3A'];
   var WD = ['일', '월', '화', '수', '목', '금', '토'];
 
   /* --------------------------------------------------------------- utils */
@@ -264,7 +264,7 @@
     raw = raw && typeof raw === 'object' ? raw : {};
     var d = emptyDB(), s = raw.settings || {}, st = d.settings;
     ['preacher', 'church', 'lastBackupAt', 'lastProjectId'].forEach(function (k) { if (s[k] != null) st[k] = str(s[k]); });
-    if (['auto', 'light', 'dark'].indexOf(s.theme) >= 0) st.theme = s.theme;
+    if (['auto', 'light', 'dark', 'device'].indexOf(s.theme) >= 0) st.theme = s.theme === 'light' ? 'auto' : s.theme;
     if (s.theme === 'sepia') st.pulpit.theme = 'sepia';
     if ([1, 1.12, 1.25, 1.4].indexOf(Number(s.fontScale)) >= 0) st.fontScale = Number(s.fontScale);
     if (['creation', 'general', 'fixed'].indexOf(s.seasonMode) >= 0) st.seasonMode = s.seasonMode;

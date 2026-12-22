@@ -1,0 +1,70 @@
+/* =========================================================================
+   교육부서의 얼굴 — "현황판": 벽돌색 판, 4주 일정 칸, 예산 막대
+   app.css 다음에 불러옵니다. 색은 여기 변수로만 고칩니다.
+   --lit / --lit-tint 는 교회력 절기 색(작은 표시에만 씀)
+   ========================================================================= */
+
+:root {
+  --season: #9A3D22; --season-tint: #D98A6D; --season-soft: #F8E2D9;
+  --wall: #9A3D22; --head: #3B211A;
+  --ground: #F1ECEA; --surface: #FFFFFF; --surface-2: #F5EFEC; --line: #DDD0CA; --line-strong: #B9A198;
+  --ink: #261510; --ink-2: #55403A; --ink-3: #6F5A53;
+  --shadow-1: none; --r-sm: 5px; --r-md: 6px; --r-lg: 6px;
+}
+:root[data-theme="dark"] {
+  --season: #B14F31; --season-tint: #F3AB90; --wall: #5A2413; --head: #4A2A20; --shadow-1: none;
+  --ground: #17100E; --surface: #231917; --surface-2: #30231F; --line: #45332D; --line-strong: #76594F;
+  --ink: #FBF1ED; --ink-2: #DDCAC3; --ink-3: #B59F97;
+}
+
+/* 여러 화면에서 함께 쓰는 손질 */
+.hm-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: var(--t-sm); }
+.hm-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-band { padding-left: var(--s4); padding-right: var(--s4); }
+.home-band:has(+ .view .next-card) { padding-bottom: var(--s3); }
+.view.hm > .next-card { margin-top: 0; }
+.sec-head .link { display: inline-flex; align-items: center; min-height: 40px; margin: -8px 0; }
+.icon-btn.sm { min-height: 36px; }
+.notice.season-tip { border-left-width: 1px; border-left-color: var(--line-strong); }
+.tabbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tabbar a { font-size: 12px; min-height: 60px; }
+.tabbar .dot { font-size: 11px; background: #B3261E; color: #fff; }
+.panel { border: 1px solid var(--line); }
+
+.lit { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; font-size: calc(13px * var(--fs)); font-weight: 650; white-space: nowrap; }
+.lit::before { content: ""; width: 9px; height: 14px; background: var(--lit-tint); }
+.band { background: var(--wall); color: #fff; transition: none; }
+.home-band { padding-bottom: var(--s4); }
+.board { width: 100%; margin-top: var(--s3); padding: var(--s3); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.board h1 { margin: 0 0 var(--s2); font-size: calc(23px * var(--fs)); font-weight: 850; }
+.bd-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.bd-cal > b { font-size: 13px; font-weight: 700; color: var(--ink-3); }
+.bd-cal > a, .bd-cal > span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 42px; border-radius: 4px; background: var(--surface-2); color: var(--ink-2); font-size: 17px; line-height: 1.1; font-weight: 650; text-decoration: none; }
+.bd-cal small { font-size: 11px; font-weight: 650; }
+.bd-cal .past { background: transparent; color: var(--ink-3); }
+.bd-cal .ev { background: var(--season); color: #fff; font-weight: 800; }
+.bd-cal .now { box-shadow: inset 0 0 0 2.5px var(--ink); }
+.bd-money { display: block; margin-top: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--line-strong); color: var(--ink); text-decoration: none; }
+.bd-money span { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 var(--s3); }
+.bd-money b { font-size: var(--t-md); font-weight: 800; }
+.bd-money small { font-size: var(--t-sm); color: var(--ink-2); }
+.bd-bar { display: block; height: 16px; margin-top: 8px; border-radius: 3px; background: var(--season-soft); overflow: hidden; }
+:root[data-theme="dark"] .bd-bar { background: var(--surface-2); }
+.bd-bar i { display: block; height: 100%; background: var(--season); }
+.band-btn { color: var(--season); border-radius: 6px; box-shadow: none; }
+:root[data-theme="dark"] .band-btn, :root[data-theme="dark"] .band-add { background: #FBF1ED; color: #7A2C15; }
+.band-add { border-radius: 6px; }
+.year-pick .select { border-radius: 6px; }
+
+/* 홈의 알림판: 진한 이름표 + 붙은 칸 */
+.view.hm .sec-head { align-items: center; margin: var(--s4) 0 calc(-1 * var(--s3)); padding: 8px 14px; min-height: 46px; background: var(--head); color: #fff; border-radius: 6px 6px 0 0; }
+.view.hm .sec-head h2 { font-size: var(--t-md); font-weight: 800; }
+.view.hm .sec-head .count, .view.hm .sec-head .link { color: #FBD9CB; }
+.view.hm .sec-head + .panel, .view.hm .sec-head + .list { border-radius: 0 0 6px 6px; border-color: var(--line-strong); }
+
+/* 아래 메뉴: 벽돌 칸 */
+.tabbar { background: var(--surface); border-top: 2px solid var(--season); padding-top: 0; padding-left: 0; padding-right: 0; }
+.tabbar a { border-radius: 0; min-height: 62px; }
+.tabbar a[aria-current="page"], :root[data-theme="dark"] .tabbar a[aria-current="page"] { background: var(--season); color: #fff; }
+a.btn { text-decoration: none; }
+.tabbar a[aria-current="page"] .dot { box-shadow: 0 0 0 1.5px #fff; }

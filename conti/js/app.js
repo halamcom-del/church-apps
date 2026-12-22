@@ -4,8 +4,7 @@
 (function (root) {
   'use strict';
   var PC = root.PC, M = PC.Music, R = PC.Reports, esc = PC.esc, I = PC.icon, V = PC.Views;
-  var VERSION = '2.4.0';
-  var APP_COLOR = { band: '#8A5A12', tint: '#E0B062', soft: '#F6ECDB' };
+  var VERSION = '2.5.0';
 
   var wide = root.matchMedia && matchMedia('(min-width: 900px)').matches;
   var App = PC.App = {
@@ -41,17 +40,17 @@
   /* ---------------------------------------------------------------- look */
   function applyLook() {
     var s = App.db.settings, html = document.documentElement;
-    var dark = s.theme === 'dark' || (s.theme === 'auto' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    /* 'auto' = 무대(어둡게), 'device' = 기기 설정을 따름 */
+    var dark = s.theme === 'dark' || s.theme === 'auto' || (s.theme === 'device' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     html.setAttribute('data-theme', dark ? 'dark' : 'light');
     html.style.setProperty('--fs', s.fontScale);
     App.season = root.Liturgy.seasonOf(PC.now(), s.seasonMode === 'general' ? 'general' : 'creation');
     App.seasonFixed = s.seasonMode === 'fixed';
-    var c = App.seasonFixed ? APP_COLOR : App.season;
-    html.style.setProperty('--season', c.band);
-    html.style.setProperty('--season-tint', c.tint);
-    html.style.setProperty('--season-soft', c.soft);
+    /* 앱 색은 css/face.css가 정하고, 절기 색은 작은 표시에만 */
+    html.style.setProperty('--lit', App.season.band);
+    html.style.setProperty('--lit-tint', App.season.tint);
     var meta = $('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', c.band);
+    if (meta) meta.setAttribute('content', dark ? '#100E0B' : '#F4F1EC');
   }
 
   /* ---------------------------------------------------------------- router */

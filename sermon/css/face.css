@@ -1,0 +1,77 @@
+/* =========================================================================
+   설교 워크벤치의 얼굴 — "책": 포도주색 책등, 명조 제목, 원고지 칸
+   app.css 다음에 불러옵니다. 색은 여기 변수로만 고칩니다.
+   --lit / --lit-tint 는 교회력 절기 색(작은 표시에만 씀)
+   ========================================================================= */
+
+:root {
+  --serif: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+  --season: #6B1B2D; --season-tint: #C57083; --season-soft: #F5E4E7;
+  --ground: #FCFAFA; --surface: #FFFFFF; --surface-2: #F6F0F1; --line: #E6D9DB; --line-strong: #C6AFB3;
+  --ink: #241519; --ink-2: #533F44; --ink-3: #735D62;
+  --shadow-1: none; --r-sm: 3px; --r-md: 3px; --r-lg: 3px;
+}
+:root[data-theme="dark"] {
+  --season: #94324A; --season-tint: #EDA5B3; --shadow-1: none;
+  --ground: #1A1013; --surface: #24171A; --surface-2: #301F24; --line: #443035; --line-strong: #6B4F56;
+  --ink: #FAF0F2; --ink-2: #DCC9CD; --ink-3: #B39DA2;
+}
+
+/* 여러 화면에서 함께 쓰는 손질 */
+.hm-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: var(--t-sm); }
+.hm-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-band { padding-left: var(--s4); padding-right: var(--s4); }
+.home-band:has(+ .view .next-card) { padding-bottom: var(--s3); }
+.view.hm > .next-card { margin-top: 0; }
+.sec-head .link { display: inline-flex; align-items: center; min-height: 40px; margin: -8px 0; }
+.icon-btn.sm { min-height: 36px; }
+.notice.season-tip { border-left-width: 1px; border-left-color: var(--line-strong); }
+.tabbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tabbar a { font-size: 12px; min-height: 60px; }
+.tabbar .dot { font-size: 11px; background: #B3261E; color: #fff; }
+.panel { border: 1px solid var(--line); }
+
+.lit { flex: 0 0 auto; padding-left: 11px; position: relative; font-size: calc(13px * var(--fs)); font-weight: 650; white-space: nowrap; }
+.lit::before { content: ""; position: absolute; left: 0; top: 2px; bottom: -6px; width: 6px; background: var(--lit); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+:root[data-theme="dark"] .lit::before { background: var(--lit-tint); }
+
+/* 책등과 겹줄 */
+.band { background: var(--ground); color: var(--ink); border-top: calc(var(--safe-t) + 10px) solid var(--season); padding-top: 12px; transition: none; }
+.bar-band { border-bottom: 3px double var(--season); }
+.bar-band h1, .home-band h1, .sec-head h2, .nc-title, .ob-mark + h2 { font-family: var(--serif); letter-spacing: -.01em; font-weight: 700; }
+.bar-band h1 { font-size: calc(21px * var(--fs)); }
+.bar-band .icon-btn { color: var(--season); }
+:root[data-theme="dark"] .bar-band .icon-btn { color: var(--season-tint); }
+:root[data-theme="dark"] .bar-band { border-bottom-color: var(--season-tint); }
+.hm-top { color: var(--ink-3); }
+.band-btn { background: var(--season); color: #fff; box-shadow: none; }
+
+/* 홈: 다음 설교가 책의 속표지처럼 */
+.view.hm > .next-card { background: transparent; border: 0; border-top: 6px double var(--season); border-bottom: 6px double var(--season); border-radius: 0; padding: var(--s5) 0; gap: 12px; text-align: center; }
+:root[data-theme="dark"] .view.hm > .next-card { border-color: var(--season-tint); }
+.view.hm .nc-top { justify-content: center; }
+.view.hm .nc-top .tag { background: transparent; color: var(--season); padding: 0; font-size: var(--t-sm); }
+:root[data-theme="dark"] .view.hm .nc-top .tag { color: var(--season-tint); }
+.view.hm .nc-title { font-size: calc(30px * var(--fs)); line-height: 1.35; margin-top: var(--s2); }
+.view.hm .nc-ref { font-family: var(--serif); font-size: var(--t-md); }
+.view.hm .nc-idea { font-family: var(--serif); font-size: calc(18px * var(--fs)); line-height: 1.75; background: transparent !important; padding: var(--s2) var(--s4); text-wrap: balance; }
+.view.hm .nc-progress { flex-direction: column; gap: 8px; margin-top: var(--s2); }
+.genko { width: 100%; max-width: 280px; display: grid; grid-template-columns: repeat(10, 1fr); border: 1px solid var(--season-tint); }
+.genko i { aspect-ratio: 1; border: .5px solid var(--season-tint); }
+.genko i.on { background: var(--season); box-shadow: inset 0 0 0 3px var(--ground); }
+:root[data-theme="dark"] .genko i.on { background: var(--season-tint); }
+.view.hm .nc-step, .view.hm .nc-seed { text-align: left; }
+.view.hm .sec-head { border-bottom: 1px solid var(--season); padding-bottom: 8px; margin-top: var(--s5); }
+.sec-head h2 { font-size: var(--t-lg); }
+.view.hm .list.panel { border: 0; background: transparent; }
+.view.hm .list .item { padding-left: 0; padding-right: 0; }
+
+/* 아래 메뉴: 읽던 곳에 꽂은 책갈피 */
+.tabbar { background: var(--surface); border-top-color: var(--line-strong); padding-top: 0; }
+.tabbar a { padding-top: 10px; min-height: 64px; }
+.tabbar a[aria-current="page"]::before { content: ""; position: absolute; top: 0; left: 50%; width: 30px; height: 11px; margin-left: -15px; background: var(--season); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 55%, 0 100%); }
+:root[data-theme="dark"] .tabbar a[aria-current="page"]::before { background: var(--season-tint); }
+a.btn { text-decoration: none; }
+.tabbar a[aria-current="page"] .dot { box-shadow: 0 0 0 1.5px #fff; }
+.wk .wk-add, .wk-add + .wk-add, .wk-item + .wk-add { min-height: 40px; min-width: 44px; justify-content: center; }
+.wb-links a { display: inline-block; padding: 8px 0; }

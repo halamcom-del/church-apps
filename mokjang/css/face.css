@@ -1,0 +1,90 @@
+/* =========================================================================
+   목장 수첩의 얼굴 — "늘 들고 다니는 초록 수첩"
+   위로 넘기는 수첩의 구멍, 줄 친 종이, 식구 이름, 챙길 분은 형광펜.
+   app.css 다음에 불러옵니다. 색은 여기 변수로만 고칩니다.
+   --lit / --lit-tint 는 교회력 절기 색(작은 표시에만 씀)
+   ========================================================================= */
+:root {
+  --season: #24613B; --season-tint: #6FB98A; --season-soft: #DDEEE2;
+  --cover: #24613B; --hole: #143D24;
+  --ground: #F9FBF7; --surface: #FFFFFF; --surface-2: #EFF5EE; --line: #D5E2D6; --line-strong: #A9C0AE;
+  --ink: #17241B; --ink-2: #3E4F43; --ink-3: #5B6C60; --mark: #FFE36B;
+  --shadow-1: none; --r-md: 12px; --r-lg: 14px;
+}
+:root[data-theme="dark"] {
+  --shadow-1: none;
+  --season: #2F7A4B; --season-tint: #8FD6A9;
+  --cover: #1D4B2E; --hole: #0B1710;
+  --ground: #121A15; --surface: #1A241D; --surface-2: #223027; --line: #2E3F34; --line-strong: #4C6555;
+  --ink: #EEF6F0; --ink-2: #C4D3C8; --ink-3: #9DB0A3; --mark: #6A5A12;
+}
+.panel { border: 1px solid var(--line); }
+
+/* 머리: 초록 표지 끝과 넘기는 구멍, 그 아래가 종이 */
+.band { background: var(--ground); color: var(--ink); transition: none; }
+.home-band, .bar-band {
+  padding: calc(var(--safe-t) + 34px) var(--s4) 10px;
+  background-image: radial-gradient(circle at 50% 50%, var(--hole) 0 4.5px, transparent 5px), linear-gradient(var(--cover), var(--cover));
+  background-size: 26px 22px, 100% calc(var(--safe-t) + 22px);
+  background-position: center var(--safe-t), 0 0;
+  background-repeat: repeat-x, no-repeat;
+}
+.bar-band { border-bottom: 1px solid var(--line-strong); }
+.bar-band h1 { font-weight: 800; }
+.bar-band .icon-btn { color: var(--season); }
+:root[data-theme="dark"] .bar-band .icon-btn { color: var(--season-tint); }
+.lit { display: inline-flex; align-items: center; flex: 0 0 auto; padding-bottom: 3px; border-bottom: 3px solid var(--lit); font-size: calc(13px * var(--fs)); font-weight: 650; color: var(--ink-2); white-space: nowrap; }
+:root[data-theme="dark"] .lit { border-bottom-color: var(--lit-tint); }
+
+/* 홈: 목장 이름 → 식구 이름 → 기록 버튼 */
+.home-band { padding-bottom: 0; }
+.nb-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: var(--t-sm); color: var(--ink-3); }
+.nb-name { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 48px; padding: 0; border: 0; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.nb-name h1 { font-size: calc(29px * var(--fs)); font-weight: 800; letter-spacing: -.03em; line-height: 1.2; }
+.nb-name .i { color: var(--season); }
+:root[data-theme="dark"] .nb-name .i { color: var(--season-tint); }
+.roll { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(136px * var(--fs), 150px), 1fr)); column-gap: var(--s4); width: 100%; margin-top: var(--s2); margin-bottom: 0; padding: 0; border-top: 1px solid var(--line-strong); }
+.roll button, .roll a { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; width: 100%; height: 100%; min-height: 52px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--line-strong); background: transparent; color: var(--ink); text-align: left; text-decoration: none; cursor: pointer; }
+.roll b { padding: 1px 4px; margin-left: -4px; font-size: calc(20px * var(--fs)); font-weight: 720; letter-spacing: -.01em; }
+.roll b.mk { background: linear-gradient(transparent 48%, var(--mark) 48% 94%, transparent 94%); }
+.roll small { font-size: var(--t-xs); color: var(--ink-3); }
+.roll a { color: var(--season); font-weight: 700; font-size: var(--t-sm); }
+:root[data-theme="dark"] .roll a { color: var(--season-tint); }
+.roll-key { margin-top: 8px !important; font-size: var(--t-sm); color: var(--ink-2); }
+.roll-key i { font-style: normal; padding: 0 4px; background: var(--mark); color: var(--ink); }
+.home-band .band-btn { background: var(--season); color: #fff; box-shadow: none; border-radius: 12px; min-height: 58px; font-size: var(--t-lg); margin-top: var(--s4); }
+
+/* 홈의 나머지: 카드 대신 줄 친 종이 */
+.view.nb .panel:not(.ob-form) { background: transparent; border: 0; border-radius: 0; }
+.view.nb .sec-head { margin: var(--s5) 0 0; padding-bottom: 8px; border-bottom: 2px solid var(--season); }
+.view.nb .sec-head h2 { font-size: var(--t-lg); font-weight: 800; }
+.view.nb .list > li { border-bottom: 1px solid var(--line-strong); }
+.view.nb .list > li + li .item, .view.nb .list > li + li { border-top: 0; }
+.view.nb .care-main { padding-left: 0; }
+.view.nb .care-row .end { padding-right: 0; }
+.view.nb .care .title { font-size: var(--t-lg); }
+.view.nb .week-card { padding: var(--s3) 0 0; }
+.view.nb .wk-date { border-radius: 8px; background: var(--season-soft); }
+:root[data-theme="dark"] .view.nb .wk-date { background: var(--surface-2); }
+.view.nb .wk-tasks { border-top-color: var(--line-strong); }
+.view.nb .wk-tasks li + li { border-top: 1px solid var(--line); }
+.view.nb .pray-card { padding: var(--s2) 0; flex-direction: row; }
+.view.nb .chart { padding-left: 0; padding-right: 0; border-bottom: 1px solid var(--line-strong); }
+.chart .bar { border-radius: 3px 3px 0 0; }
+.chart .bar i { border-radius: 3px 3px 0 0; background: var(--season-tint); }
+.view.nb .calm { padding: var(--s4) 0; }
+.notice.season-tip { border-left-width: 1px; border-left-color: var(--line); }
+
+/* 아래 메뉴: 수첩의 색인표 */
+.tabbar { padding-top: 0; background: var(--ground); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 2px solid var(--season); }
+.tabbar a { border-radius: 0 0 12px 12px; min-height: 60px; font-size: 12px; }
+.tabbar a[aria-current="page"], :root[data-theme="dark"] .tabbar a[aria-current="page"] { background: var(--season); color: #fff; }
+@media (min-width: 1000px) {
+  .tabbar { border-top: 0; border-right: 2px solid var(--season); }
+  .tabbar a { border-radius: 12px 0 0 12px; margin-right: -8px; }
+}
+:root[data-theme="dark"] .toast { background: #26372C; color: var(--ink); border: 1px solid var(--line-strong); }
+.sec-head .link { display: inline-flex; align-items: center; min-height: 40px; margin: -8px 0; }
+.icon-btn.sm { min-height: 36px; }
+.tabbar .dot { font-size: 11px; background: #B3261E; color: #fff; }
+.tabbar a[aria-current="page"] .dot { box-shadow: 0 0 0 1.5px #fff; }

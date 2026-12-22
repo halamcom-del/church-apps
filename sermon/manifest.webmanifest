@@ -9,8 +9,8 @@
   "orientation": "any",
   "lang": "ko",
   "dir": "ltr",
-  "background_color": "#F3F3F6",
-  "theme_color": "#7A2335",
+  "background_color": "#FCFAFA",
+  "theme_color": "#6B1B2D",
   "categories": ["books", "education", "productivity"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

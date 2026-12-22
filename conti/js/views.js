@@ -49,24 +49,14 @@
   function band(kind, title, back, aside) {
     var app = A(), s = app.season, db = app.db;
     if (kind === 'home') {
-      var next = PC.nextSet(db);
-      var ribbon = s.ribbon.map(function (r) {
-        return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '" title="' + esc(r.name) + '"></i>';
-      }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b>';
-      var labels = ['대림', '성탄', '사순', '부활', s.ribbon.some(function (r) { return r.key === 'creation'; }) ? '창조절' : '성령강림 후'];
-      return '<header class="band home-band">' +
-        '<div class="band-top"><span class="who">' + esc(db.settings.team || db.settings.church || '우리 찬양팀') + '</span><span class="app-name">찬양 콘티</span></div>' +
-        '<h1>' + esc(app.seasonFixed ? (next ? next.name : '찬양 콘티') : s.label) + '</h1>' +
-        '<p class="sub">' + esc(PC.fmtMD(PC.todayISO())) + (app.seasonFixed ? '' : ' · ' + esc(s.countdown)) + '</p>' +
-        (app.seasonFixed ? '' : '<div class="ribbon" role="img" aria-label="교회력 한 해 중 오늘의 위치: ' + esc(s.label) + '">' + ribbon + '</div><div class="ribbon-labels" aria-hidden="true">' + labels.map(function (l) { return '<span>' + l + '</span>'; }).join('') + '</div>') +
-        '<button class="band-btn" data-act="' + (next ? 'open-set' : 'new-set') + '"' + (next ? ' data-id="' + esc(next.id) + '"' : '') + ' type="button">' + I(next ? 'list' : 'plus') + (next ? esc(next.name) + ' 콘티 열기 · ' + dday(next.date) : '이번 주 콘티 만들기') + '</button>' +
-        '</header>';
+      return '<header class="stg-head"><div class="stg-top"><span><b>찬양 콘티</b> ' + esc(db.settings.team || db.settings.church || '') + '</span>' +
+        (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>') + '</div></header>';
     }
     return '<header class="band bar-band">' +
       (back ? '<a class="icon-btn" href="' + back + '" aria-label="뒤로">' + I('left') + '</a>' : '') +
       '<h1>' + title + '</h1>' + (aside || '<span class="season-chip">' + esc(app.seasonFixed ? '' : s.label) + '</span>') + '</header>';
   }
-  function page(head, body) { return head + '<main class="view">' + body + '</main>'; }
+  function page(head, body, cls) { return head + '<main class="view' + (cls ? ' ' + cls : '') + '">' + body + '</main>'; }
 
   /* ================================================================ 처음 화면 */
   function onboarding() {
@@ -126,14 +116,28 @@
         '<button class="btn" data-act="share-set" data-id="' + esc(set.id) + '" type="button">' + I('share') + '팀에 보내기</button></div>' : '') +
       '</article>';
   }
+  /* 키 글자 옆에서 'D-5'가 D 키로 읽히지 않게 말로 적는다 */
+  function whenText(iso) { var n = -PC.daysAgo(iso); return n === 0 ? '오늘' : n === 1 ? '내일' : n > 0 ? n + '일 뒤' : -n + '일 전'; }
+  /* 홈의 첫 덩어리: 다음 예배 곡 목록. 키를 멀리서도 보이게 크게 */
+  function setlist(db, set) {
+    var f = PC.flowCheck(db, set), id = ' data-id="' + esc(set.id) + '"';
+    return '<section class="setlist"><button class="stl-open" type="button" data-act="open-set"' + id + '><span class="main"><h1>' + esc(set.name) + '</h1>' +
+      '<p>' + esc([PC.fmtMD(set.date), set.leader ? '인도 ' + set.leader : '', f.seconds ? PC.fmtDur(f.seconds) : ''].filter(Boolean).join(' · ')) + (set.received ? ' <span class="tag new">받은 콘티</span>' : '') + '</p></span>' +
+      '<span class="stl-dday">' + esc(whenText(set.date)) + '</span></button>' +
+      (set.items.length ? '<ol class="stl">' + f.infos.map(function (inf, i) {
+        return '<li><span class="n">' + (i + 1) + '</span><span class="t">' + esc(inf.song.title) + (inf.isNew || inf.bpm ? '<small>' + [inf.isNew ? '처음 부르는 곡' : '', inf.bpm ? inf.bpm + ' BPM' : ''].filter(Boolean).join(' · ') + '</small>' : '') + '</span><span class="k" aria-label="키 ' + esc(inf.target) + '">' + esc(inf.target) + '</span></li>';
+      }).join('') + '</ol><div class="stl-acts"><button class="btn primary" type="button" data-act="play-set"' + id + '>' + I('play') + '연주 시작</button>' +
+        '<button class="btn" type="button" data-act="stage-set"' + id + '>' + I('screen') + '가사 화면</button><button class="btn" type="button" data-act="share-set"' + id + '>' + I('share') + '팀에 보내기</button></div>'
+        : '<div class="stl-acts"><button class="btn primary" type="button" data-act="open-set"' + id + '>' + I('plus') + '곡 넣기</button></div>') +
+      (set.received ? '' : readyStrip(db, set)) + '</section>';
+  }
   function home() {
     var app = A(), db = app.db;
-    if (!db.settings.onboarded && !db.songs.length && !db.sets.length) return page(band('home'), onboarding());
+    if (!db.settings.onboarded && !db.songs.length && !db.sets.length) return page(band('home'), onboarding(), 'stg');
     var h = [], up = PC.upcomingSets(db), next = up[0];
     if (next) {
-      h.push(sectionHead('다음 예배', '<a class="link" href="#/sets">모든 콘티</a>'));
-      h.push(setCard(db, next, true));
-      if (up.length > 1) h.push(up.slice(1, 3).map(function (s) { return setCard(db, s, false); }).join(''));
+      h.push(setlist(db, next));
+      if (up.length > 1) h.push(sectionHead('그다음 예배', '<a class="link" href="#/sets">모든 콘티</a>') + up.slice(1, 3).map(function (s) { return setCard(db, s, false); }).join(''));
     } else {
       h.push('<div class="panel calm">' + I('music', 'lg') + '<b>다가오는 콘티가 없습니다</b><p>지난 콘티를 복제하거나 새로 만들어 보세요.</p>' +
         '<button class="btn primary" data-act="new-set" type="button">' + I('plus') + '새 콘티</button></div>');
@@ -162,7 +166,7 @@
     if (app.installPrompt && !app.ui.installDismissed) {
       h.push('<div class="notice">' + I('install') + '<span><b>홈 화면에 설치하면</b> 예배당 와이파이가 없어도 열립니다.</span><button class="btn sm primary" data-act="install" type="button">설치</button></div>');
     }
-    return page(band('home'), h.join(''));
+    return page(band('home'), h.join(''), 'stg');
   }
 
   /* ================================================================ 콘티 목록 */
@@ -572,9 +576,9 @@
     h.push(sectionHead('보기'));
     h.push('<section class="panel form-panel">' +
       '<div class="field"><span>글자 크기</span>' + seg('set-font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
-      '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
-      '<div class="field"><span>머리띠 색</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '교회력 (창조절)' }, { v: 'general', label: '교회력 (일반)' }, { v: 'fixed', label: '호박색 고정' }]) + '</div>' +
-      '<p class="hint">교회력: 대림절 보라, 성탄·부활 금색, 사순절 자주, 성령강림 빨강, 창조절·연중 초록으로 절기마다 바뀝니다. 절기에 맞는 곡 추천도 이 설정을 따릅니다.</p></section>');
+      '<div class="field"><span>화면</span>' + seg('set-theme', s.theme, [{ v: 'auto', label: '무대 (어둡게)' }, { v: 'light', label: '밝게' }, { v: 'device', label: '기기 설정' }]) + '</div>' +
+      '<div class="field"><span>교회력 표시</span>' + seg('set-season', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '숨기기' }]) + '</div>' +
+      '<p class="hint">첫 화면 위쪽에 지금 절기를 작게 보여 줍니다. 절기에 맞는 곡 추천도 이 설정을 따릅니다.</p></section>');
     h.push(sectionHead('연주 모드 기본값'));
     h.push('<section class="panel form-panel">' +
       toggle('view-chords', v.chords, '코드 보기', '끄면 가사만') +

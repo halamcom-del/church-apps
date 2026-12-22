@@ -1,0 +1,63 @@
+/* =========================================================================
+   주보 만들기의 얼굴 — "책상 위의 종이": 회색 책상, 먹색 글씨, 진짜 주보 표지
+   app.css 다음에 불러옵니다. 색은 여기 변수로만 고칩니다.
+   --lit / --lit-tint 는 교회력 절기 색(작은 표시에만 씀)
+   ========================================================================= */
+
+:root {
+  --season: #242B33; --season-tint: #8A97A5; --season-soft: #E5E9ED;
+  --desk: #D5DADF;
+  --ground: #EDF0F2; --surface: #FFFFFF; --surface-2: #F2F4F6; --line: #D9DEE3; --line-strong: #A9B2BC;
+  --ink: #15191E; --ink-2: #414A54; --ink-3: #59636E;
+  --shadow-1: none; --r-sm: 6px; --r-md: 6px; --r-lg: 6px;
+}
+:root[data-theme="dark"] {
+  --season: #4A5663; --season-tint: #CBD5DF; --desk: #15181C; --shadow-1: none;
+  --ground: #1B1F24; --surface: #252A30; --surface-2: #30363E; --line: #3A424B; --line-strong: #5F6B78;
+  --ink: #F3F5F7; --ink-2: #CDD4DB; --ink-3: #A3ADB8;
+}
+
+/* 여러 화면에서 함께 쓰는 손질 */
+.hm-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: var(--t-sm); }
+.hm-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-band { padding-left: var(--s4); padding-right: var(--s4); }
+.home-band:has(+ .view .next-card) { padding-bottom: var(--s3); }
+.view.hm > .next-card { margin-top: 0; }
+.sec-head .link { display: inline-flex; align-items: center; min-height: 40px; margin: -8px 0; }
+.icon-btn.sm { min-height: 36px; }
+.notice.season-tip { border-left-width: 1px; border-left-color: var(--line-strong); }
+.tabbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.tabbar a { font-size: 12px; min-height: 60px; }
+.tabbar .dot { font-size: 11px; background: #B3261E; color: #fff; }
+.panel { border: 1px solid var(--line); }
+
+.lit { flex: 0 0 auto; padding-bottom: 2px; border-bottom: 2px solid var(--lit); font-size: calc(13px * var(--fs)); font-weight: 650; white-space: nowrap; }
+:root[data-theme="dark"] .lit { border-bottom-color: var(--lit-tint); }
+.band { background: var(--desk); color: var(--ink); transition: none; }
+.bar-band { background: var(--surface); border-bottom: 1px solid var(--line-strong); }
+.bar-band :focus-visible, .home-band :focus-visible { outline-color: var(--season); }
+.pct-btn { background: var(--season); color: #fff; border-radius: 6px; }
+.band-add { background: var(--surface-2) !important; color: var(--ink); border-color: var(--line-strong); }
+.hm-top { color: var(--ink-2); }
+
+/* 홈: 책상 위의 이번 주 주보 */
+.view.hm > .next-card.desk { position: relative; z-index: 0; align-items: center; background: transparent; border: 0; padding: var(--s2) 0 var(--s4); text-align: center; }
+.view.hm > .next-card.desk::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--s4)) -50vw auto; height: 236px; background: var(--desk); }
+.view.hm > .next-card.desk > * { width: 100%; }
+.nc-paper { position: relative; width: 224px !important; height: 317px; margin-bottom: var(--s2); display: block; background: #fff; color: #1b1a1e; border-radius: 2px; box-shadow: 0 1px 2px rgba(20,25,30,.3), 0 14px 28px rgba(20,25,30,.22); }
+.np-in { position: absolute; inset: 0; overflow: hidden; display: block; }
+.np-in .bp { transform: scale(.4004); transform-origin: 0 0; margin: 0; pointer-events: none; }
+.view.hm .nc-top { justify-content: center; }
+.view.hm .nc-title { font-size: calc(26px * var(--fs)); font-weight: 800; }
+.view.hm .desk .todos { text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 0 var(--s4); }
+.sec-head h2 { font-size: var(--t-lg); font-weight: 780; }
+
+/* 아래 메뉴: 종이 끝 */
+.tabbar { background: var(--surface); border-top: 1px solid var(--line-strong); padding-top: 0; }
+.tabbar a { border-radius: 0; }
+.tabbar a[aria-current="page"] span { border-bottom: 3px solid currentColor; padding-bottom: 1px; }
+.tabbar a[aria-current="page"] { font-weight: 850; }
+a.btn { text-decoration: none; }
+.tabbar a[aria-current="page"] .dot { box-shadow: 0 0 0 1.5px #fff; }
+.home-band { border-bottom: 0; }
+@media screen { html, body { overflow-x: clip; } }

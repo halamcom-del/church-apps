@@ -47,22 +47,13 @@
   function band(kind, title, back, aside) {
     var app = A(), s = app.season, db = app.db;
     if (kind === 'home') {
-      var next = SB.nextSermon(db);
-      var ribbon = s.ribbon.map(function (r) {
-        return '<i style="left:' + (r.from * 100).toFixed(2) + '%;width:' + ((r.to - r.from) * 100).toFixed(2) + '%;background:' + r.tint + '" title="' + esc(r.name) + '"></i>';
-      }).join('') + '<b style="left:' + (s.marker * 100).toFixed(2) + '%"></b>';
-      var labels = ['대림', '성탄', '사순', '부활', s.ribbon.some(function (r) { return r.key === 'creation'; }) ? '창조절' : '성령강림 후'];
-      return '<header class="band home-band">' +
-        '<div class="band-top"><span class="who">' + esc(db.settings.church || db.settings.preacher || '말씀 준비') + '</span><span class="app-name">설교 워크벤치</span></div>' +
-        '<h1>' + esc(app.seasonFixed ? '설교 워크벤치' : s.label) + '</h1>' +
-        '<p class="sub">' + esc(SB.fmtMD(SB.todayISO())) + (app.seasonFixed ? '' : ' · ' + esc(s.countdown)) + '</p>' +
-        (app.seasonFixed ? '' : '<div class="ribbon" role="img" aria-label="교회력 한 해 중 오늘의 위치: ' + esc(s.label) + '">' + ribbon + '</div><div class="ribbon-labels" aria-hidden="true">' + labels.map(function (l) { return '<span>' + l + '</span>'; }).join('') + '</div>') +
-        (next ? '' : '<button class="band-btn" data-act="new" type="button">' + I('plus') + '다음 설교 준비하기</button>') +
-        '</header>';
+      return '<header class="band home-band"><div class="hm-top"><span>' + esc([db.settings.church || db.settings.preacher, SB.fmtMD(SB.todayISO())].filter(Boolean).join(' · ')) + '</span>' +
+        (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>') + '</div>' +
+        (SB.nextSermon(db) ? '' : '<h1>설교 워크벤치</h1><button class="band-btn" data-act="new" type="button">' + I('plus') + '다음 설교 준비하기</button>') + '</header>';
     }
     return '<header class="band bar-band">' +
       (back ? '<a class="icon-btn" href="' + back + '" aria-label="뒤로">' + I('left') + '</a>' : '') +
-      '<h1>' + title + '</h1>' + (aside != null ? aside : '<span class="season-chip">' + esc(app.seasonFixed ? '' : s.label) + '</span>') + '</header>';
+      '<h1>' + title + '</h1>' + (aside != null ? aside : (app.seasonFixed ? '' : '<span class="lit">' + esc(s.label) + '</span>')) + '</header>';
   }
   function page(head, body, cls) { return head + '<main class="view' + (cls ? ' ' + cls : '') + '">' + body + '</main>'; }
 
@@ -111,6 +102,8 @@
     }).join('') + '</ul>';
   }
 
+  /* 원고지 스무 칸: 목표 시간만큼 원고가 차오르는 모습 */
+  function genko(pct) { var h = '', on = Math.round(pct / 5); for (var i = 0; i < 20; i++) h += '<i' + (i < on ? ' class="on"' : '') + '></i>'; return h; }
   function home() {
     var app = A(), db = app.db;
     var box = typeof Family !== 'undefined' && Family.peek('sermon');
@@ -122,10 +115,10 @@
       var pct = st.target ? Math.min(100, Math.round(st.ratio * 100)) : 0;
       out.push('<section class="panel next-card">' +
         '<div class="nc-top"><span class="tag season">' + esc(SB.dday(next.date)) + '</span><span class="nc-date">' + esc(SB.fmtDate(next.date)) + ' · ' + esc(next.worshipTypes.join('·')) + '</span></div>' +
-        '<h2 class="nc-title">' + esc(next.title || '제목 없는 설교') + '</h2>' +
+        '<h1 class="nc-title">' + esc(next.title || '제목 없는 설교') + '</h1>' +
         '<p class="nc-ref">' + esc(next.scripture || '본문을 아직 정하지 않았습니다') + (next.series ? ' · ' + esc(next.series) : '') + '</p>' +
         (next.bigIdea ? '<p class="nc-idea">' + esc(next.bigIdea) + '</p>' : '') +
-        '<div class="nc-progress"><div class="meter" role="img" aria-label="목표 시간 대비 원고 ' + pct + '%"><i style="width:' + pct + '%"></i></div>' +
+        '<div class="nc-progress"><div class="genko" role="img" aria-label="목표 시간 대비 원고 ' + pct + '%">' + genko(pct) + '</div>' +
         '<span>' + esc(st.totalText) + (st.target ? ' / ' + next.targetMinutes + '분' : '') + '</span></div>' +
         nextStepBtn(next) + seedHint(next, 'nc-seed') +
         '<div class="nc-actions"><a class="btn primary" href="#/s/' + esc(next.id) + '">' + I('pen') + '이어서 준비</a>' +
@@ -153,7 +146,7 @@
       out.push('<ul class="list panel">' + past.map(function (p) { return sermonItem(p); }).join('') + '</ul>');
     }
     out.push('<p class="saved-note">' + I('lock') + ' 모든 기록은 ' + esc(app.storeLabel()) + '에만 저장됩니다</p>');
-    return band('home') + '<main class="view">' + out.join('') + '</main>';
+    return band('home') + '<main class="view hm">' + out.join('') + '</main>';
   }
 
   /* ================================================================ 설교 목록 */
@@ -613,9 +606,9 @@
       field('새 설교 기본 목표 시간', '<select class="select"' + attrs('settings.targetMinutes', '') + '>' + [10, 15, 20, 25, 30, 35, 40, 45, 50].map(function (m) { return '<option value="' + m + '"' + (m === s.targetMinutes ? ' selected' : '') + '>' + m + '분</option>'; }).join('') + '</select>') +
       '</section>' +
       sectionHead('보기') +
-      '<section class="panel form-panel"><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '기기 설정' }, { v: 'light', label: '밝게' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
+      '<section class="panel form-panel"><div class="field"><span>화면</span>' + seg('theme', s.theme, [{ v: 'auto', label: '책 (밝게)' }, { v: 'dark', label: '어둡게' }, { v: 'device', label: '기기 설정' }]) + '</div>' +
       '<div class="field"><span>글자 크기</span>' + seg('font', s.fontScale, [{ v: 1, label: '보통' }, { v: 1.12, label: '크게' }, { v: 1.25, label: '아주 크게' }, { v: 1.4, label: '가장 크게' }]) + '</div>' +
-      '<div class="field"><span>색</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '교회력(창조절)' }, { v: 'general', label: '교회력(일반)' }, { v: 'fixed', label: '앱 색 고정' }]) + '</div></section>' +
+      '<div class="field"><span>교회력 표시</span>' + seg('season-mode', s.seasonMode, [{ v: 'creation', label: '창조절 포함' }, { v: 'general', label: '일반' }, { v: 'fixed', label: '숨기기' }]) + '</div></section>' +
       sectionHead('강단 모드') +
       '<section class="panel form-panel"><div class="field"><span>바탕</span>' + seg('pulpit-theme', s.pulpit.theme, [{ v: 'light', label: '밝게' }, { v: 'sepia', label: '종이' }, { v: 'dark', label: '어둡게' }]) + '</div>' +
       '<p class="hint">강단 모드에서 글자 크기는 A− / A+ 로 바꾸며, 마지막 크기를 기억합니다.</p></section>');

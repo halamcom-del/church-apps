@@ -4,8 +4,7 @@
 (function (root) {
   'use strict';
   var NC = root.NC, esc = NC.esc, I = NC.icon, V = NC.Views, R = NC.Reports;
-  var VERSION = '2.3.1';
-  var APP_COLOR = { band: '#23607A', tint: '#8EC3D6', soft: '#E2EFF4' };
+  var VERSION = '2.4.0';
   var WIDE_Q = '(min-width: 1100px)';
 
   var App = NC.App = {
@@ -45,17 +44,16 @@
   /* ---------------------------------------------------------------- look */
   function applyLook() {
     var s = App.db.settings, html = document.documentElement;
-    var dark = s.theme === 'dark' || (s.theme === 'auto' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    var dark = s.theme === 'dark' || (s.theme === 'device' && root.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     html.setAttribute('data-theme', dark ? 'dark' : 'light');
     html.style.setProperty('--fs', s.fontScale);
     App.season = root.Liturgy.seasonOf(NC.now(), s.seasonMode === 'general' ? 'general' : 'creation');
     App.seasonFixed = s.seasonMode === 'fixed';
-    var c = App.seasonFixed ? APP_COLOR : App.season;
-    html.style.setProperty('--season', c.band);
-    html.style.setProperty('--season-tint', c.tint);
-    html.style.setProperty('--season-soft', c.soft);
+    /* 앱 색은 css/face.css가 정하고, 절기 색은 작은 표시에만 */
+    html.style.setProperty('--lit', App.season.band);
+    html.style.setProperty('--lit-tint', App.season.tint);
     var meta = $('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', c.band);
+    if (meta) meta.setAttribute('content', dark ? '#123844' : '#CFE6EC');
   }
 
   /* ---------------------------------------------------------------- router */
