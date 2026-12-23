@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var NC = root.NC, esc = NC.esc, I = NC.icon, V = NC.Views, R = NC.Reports;
-  var VERSION = '2.4.0';
+  var VERSION = '2.4.1';
   var WIDE_Q = '(min-width: 1100px)';
 
   var App = NC.App = {

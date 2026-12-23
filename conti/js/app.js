@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var PC = root.PC, M = PC.Music, R = PC.Reports, esc = PC.esc, I = PC.icon, V = PC.Views;
-  var VERSION = '2.5.0';
+  var VERSION = '2.5.1';
 
   var wide = root.matchMedia && matchMedia('(min-width: 900px)').matches;
   var App = PC.App = {

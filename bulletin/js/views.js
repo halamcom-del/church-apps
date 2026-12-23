@@ -277,14 +277,14 @@
           (e.changes.length ? '<ul>' + e.changes.map(function (c) { var k = WB.Exchange.keyOf(e, c), on = !!inc.on[k]; if (on) n++; return '<li><label class="rcv-row"><input type="checkbox" data-act-change="rcv" data-v="' + esc(k) + '"' + (on ? ' checked' : '') + '><span><b>' + esc(c.label) + '</b>' + (c.was ? '<span class="was"><i>지금</i> ' + esc(c.was) + '</span>' : '') + '<span class="to"><i>' + (c.was ? '바꾸면' : '넣을 것') + '</i> ' + esc(c.to) + '</span>' + (c.mode === 'replace' && !c.untouched ? '<em>이미 적은 글입니다. 바꾸려면 표시하세요</em>' : '') + '</span></label></li>'; }).join('') + '</ul>' : '') +
           (e.same ? '<p class="hint">이미 같은 것 ' + e.same + '가지는 그대로 둡니다.</p>' : '') + (e.late ? '<p class="hint">날짜가 지난 행사 ' + e.late + '개는 뺐습니다.</p>' : '') + (!e.changes.length && !e.same ? '<p class="hint">넣을 것이 없습니다.</p>' : '') + '</section>';
       }).join('');
-      var ups = inc.norm.from === 'edu' ? WB.upcoming(app.db) : [], cur = p.entries[0] && p.entries[0].targetId;
+      var ups = inc.norm.from === 'edu' || inc.norm.from === 'finance' ? WB.upcoming(app.db) : [], cur = p.entries[0] && p.entries[0].targetId;
       return page(band('bar', '받은 내용 확인', '#/receive', btn('rcv-cancel', '', '나중에', 'band-add')), '<p class="lead">' + esc(F[inc.norm.from].app) + '에서 온 ' + esc(F[inc.norm.from].what) + '입니다. 넣을 것만 표시해 두고 아래 단추를 누르세요.</p>' +
         (ups.length > 1 ? field('어느 주보의 광고로', '<select class="select" data-act-change="rcv-target">' + ups.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === cur ? ' selected' : '') + '>' + esc(WB.shortMD(b.date) + ' ' + b.name) + '</option>'; }).join('') + '</select>') : '') + body +
         (p.total ? '<div class="stick">' + btn('rcv-apply', 'check', n ? '표시한 ' + n + '가지 넣기' : '표시한 것이 없습니다', 'primary block', n ? '' : ' disabled') + '</div>' : '<section class="panel form-panel"><p>이미 모두 들어 있습니다. 더 할 일이 없습니다.</p>' + btn('rcv-done', 'check', '확인', 'primary block') + '</section>'));
     }
     var mail = mailNotices();
     return page(band('bar', '다른 앱에서 받기', '#/more'), (mail || '<p class="hint pad-x">지금 와 있는 것이 없습니다.</p>') + sec('파일로 받기') + '<section class="panel form-panel"><label class="btn primary block file-btn">' + I('upload') + '받은 파일 열기<input type="file" accept=".json,application/json" data-act-change="open-file" hidden></label><p class="hint">같은 기기에서 쓰는 앱끼리는 보내기만 하면 이 화면과 홈에 바로 나타납니다. 다른 기기라면 파일을 받아서 여세요.</p></section>' +
-      sec('무엇을 받나요') + '<ul class="list panel plain"><li><b>절기 설교 플래너</b><span>예배 순서, 맡은 분, 설교 제목과 본문</span></li><li><b>찬양 콘티</b><span>부를 곡 이름을 경배와 찬양 순서에</span></li><li><b>교육부서 운영</b><span>행사 소식을 광고에</span></li></ul>');
+      sec('무엇을 받나요') + '<ul class="list panel plain"><li><b>절기 설교 플래너</b><span>예배 순서, 맡은 분, 설교 제목과 본문</span></li><li><b>찬양 콘티</b><span>부를 곡 이름을 경배와 찬양 순서에</span></li><li><b>교육부서 운영</b><span>행사 소식을 광고에</span></li><li><b>교회 재정</b><span>헌금 항목별 합계를 광고에 (이름 없음)</span></li></ul>');
   }
 
   /* ================================================================ 교회 정보 */
@@ -299,7 +299,7 @@
   /* ================================================================ 더보기 */
   function more() {
     var app = A();
-    return page(band('bar', '더보기', ''), '<ul class="list panel">' + row('#/church', 'church', '교회 정보', '이름, 표어, 예배 시간, 주소') + row('#/receive', 'inbox', '다른 앱에서 받기', '예배 순서, 찬양 곡, 교육부서 행사') + row('#/settings', 'sliders', '설정', '글자 크기, 화면 색, 주보 글씨체') + row('#/data', 'database', '데이터', '백업, 복원, 예시') + row('#/help', 'help', '도움말', '자주 묻는 질문') + '</ul>' +
+    return page(band('bar', '더보기', ''), '<ul class="list panel">' + row('#/church', 'church', '교회 정보', '이름, 표어, 예배 시간, 주소') + row('#/receive', 'inbox', '다른 앱에서 받기', '예배 순서, 찬양 곡, 교육부서 행사, 헌금 보고') + row('#/settings', 'sliders', '설정', '글자 크기, 화면 색, 주보 글씨체') + row('#/data', 'database', '데이터', '백업, 복원, 예시') + row('#/help', 'help', '도움말', '자주 묻는 질문') + '</ul>' +
       (app.installPrompt ? '<ul class="list panel">' + btnRow('install', 'install', '홈 화면에 설치', '인터넷 없이도 앱처럼 엽니다') + '</ul>' : '') + (root.Family ? Family.listHtml('bulletin', I) : '') + '<p class="saved-note">주보 만들기 ' + esc(app.VERSION) + ' · 피클 목회 앱 7호</p>');
   }
   function settings() {
@@ -321,7 +321,7 @@
       ['휴대폰 주보는 어디에 저장되나요?', '어디에도 올라가지 않습니다. 주보 내용이 주소 뒤쪽에 담겨 받는 분 휴대폰에서 바로 펼쳐집니다. 그래서 보낸 뒤에 고친 내용은 새 주소로 다시 보내야 합니다. 주소를 가진 사람은 누구나 볼 수 있으니 이름과 기도제목은 살펴보고 넣으세요.'],
       ['주소로 보내기가 안 보입니다', '인터넷에 올린 앱 주소(https)에서 열었을 때만 보입니다. 파일로 연 앱에서는 "파일로 보내기"를 쓰세요. 받는 분이 파일을 누르면 같은 화면이 열립니다.'],
       ['"안에서만"은 무엇인가요?', '방송 점검처럼 회중에게 보일 필요가 없는 순서입니다. 멘트와 방송 신호도 마찬가지로 방송실·인도자 순서지와 진행 모드에만 나옵니다. 종이 주보, 휴대폰 주보, 단톡 글에는 나오지 않습니다.'],
-      ['다른 앱에서 순서를 받으려면?', '절기 설교 플래너, 찬양 콘티, 교육부서 운영에서 주보 만들기로 보내면 홈에 알림이 나옵니다. 누르면 무엇이 들어가는지 먼저 보여 주고, 이미 적은 글은 표시해야만 바뀝니다. 다시 받아도 두 번 들어가지 않습니다.'],
+      ['다른 앱에서 순서를 받으려면?', '절기 설교 플래너, 찬양 콘티, 교육부서 운영, 교회 재정에서 주보 만들기로 보내면 홈에 알림이 나옵니다. 누르면 무엇이 들어가는지 먼저 보여 주고, 이미 적은 글은 표시해야만 바뀝니다. 다시 받아도 두 번 들어가지 않습니다.'],
       ['찬송가 가사나 성경 본문은 왜 없나요?', '저작권이 있는 글이라 앱에 담지 않았습니다. 번호와 장절만 적으면 되고, 교회가 쓸 수 있는 글은 글 모음에 직접 넣어 두고 쓰세요.'],
       ['다른 컴퓨터로 옮기려면?', '더보기 → 데이터 → 백업 파일 받기. 그 파일을 새 기기에서 "백업에서 복원"으로 여세요.']
     ];

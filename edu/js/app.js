@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var ED = root.ED, esc = ED.esc, I = ED.icon, V = ED.Views, R = ED.Reports, X = ED.Exchange, S = ED.Store, F = V.field;
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
 
   var App = ED.App = {
     VERSION: VERSION, db: ED.emptyDB(), season: null, seasonFixed: false, installPrompt: null, wide: false, route: { name: 'home', id: '', q: {} },
@@ -316,6 +316,17 @@
     }, { ok: near ? '이 기기의 주보 만들기로 보내기' : '파일로 보내기 (.events.json)' });
   }
 
+  function financeSheet() {
+    var db = App.db, L = X.spendable(db); if (!L.length) { toast('청구하거나 정산한 지출이 없습니다'); return; }
+    var near = !!(root.Family && Family.here());
+    openSheet('교회 재정으로 보내기', '<p class="confirm-text">항목 이름·부서·행사 이름·금액·날짜만 나갑니다. 메모와 영수증 사진은 나가지 않습니다. 회계 쪽에서는 "청구"로 받고, 같은 것을 다시 보내도 두 번 들어가지 않습니다.</p><ul class="list panel pick-list">' + L.map(function (b) { return '<li><label class="item"><span class="check big"><input type="checkbox" data-multi name="ids" value="' + esc(b.id) + '" checked><span></span></span><span class="main"><span class="title">' + esc(b.title) + '</span><span class="meta wrap">' + esc([ED.deptLabel(db, b.dept), ED.labelIn(ED.BSTATUSES, b.status), ED.won(X.spendAmt(b))].filter(Boolean).join(' · ')) + '</span></span></label></li>'; }).join('') + '</ul>', function (f) {
+      var pick = L.filter(function (b) { return (f.ids || []).indexOf(b.id) >= 0; }); if (!pick.length) { toast('보낼 지출을 골라 주세요'); return false; }
+      var pkg = X.spendPack(db, pick);
+      if (near && Family.sendFrom('edu', 'finance', pkg)) { toast('지출 ' + pick.length + '건을 보냈습니다. 교회 재정을 열면 받습니다', '열기', function () { location.href = '../finance/'; }); return; }
+      shareFile(JSON.stringify(pkg), R.safeName('교육부지출-' + ED.todayISO()) + '.spend.json', 'application/json');
+    }, { ok: near ? '이 기기의 교회 재정으로 보내기' : '파일로 보내기 (.spend.json)' });
+  }
+
   /* ---------------------------------------------------------------- 잠금 */
   var hiddenAt = 0, locked = false;
   function showLock() {
@@ -435,7 +446,7 @@
       case 'people-dept': setUi(u.people, 'dept', v); break;
       /* 내보내기·주고받기 */
       case 'send-dept': sendDept(v); break;
-      case 'to-bulletin': bulletinSheet(null); break;
+      case 'to-bulletin': bulletinSheet(null); break; case 'to-finance': financeSheet(); break;
       case 'exp-kind': setUi(u.exp, 'kind', v); break;
       case 'exp-days': setUi(u.exp, 'days', Number(v)); break;
       case 'chat-share': shareText('교육부서 안내', R.chatText(db, chatOpts())); break;

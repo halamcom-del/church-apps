@@ -131,5 +131,13 @@
       return { eventId: e.id, title: ED.scrub(ED.eventTitle(e)), dept: ED.deptLabel(db, e.dept), start: e.start, end: e.end, time: e.time, place: ED.scrub(e.place), note: ED.scrub(e.bulletin) };
     }) };
   }
-  ED.Exchange = { FORMAT: FORMAT, pack: pack, fileName: fileName, read: read, preview: preview, apply: apply, diff: diff, eventsPack: eventsPack, titleOf: titleOf };
+  /* 교회 재정(8호)으로: 청구·승인·정산한 지출만. 메모·연락처·사진은 넣지 않음 */
+  function spendAmt(b) { return b.status === 'settled' ? b.spent : b.requested || b.planned; }
+  function spendable(db) { return ED.ofYear(ED.scope(db).budgets, db.settings.fiscalYear).filter(function (b) { return b.status !== 'planned' && spendAmt(b) > 0; }).sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? 1 : -1; }); }
+  function spendPack(db, list) {
+    return { format: 'church-apps.spend', v: 1, from: 'edu', by: ED.scrub(db.settings.pastor), sentAt: ED.nowIso(), items: list.map(function (b) {
+      var e = ED.byId(db.events, b.eventId); return { id: b.id, title: ED.scrub(b.title), dept: ED.deptLabel(db, b.dept), category: ED.scrub(b.category), event: e ? ED.scrub(ED.eventTitle(e)) : '', amt: spendAmt(b), date: b.date, receipt: !!(b.receipt || b.photos.length || b.remotePhoto), spent: b.status === 'settled' };
+    }) };
+  }
+  ED.Exchange = { spendAmt: spendAmt, spendable: spendable, spendPack: spendPack, FORMAT: FORMAT, pack: pack, fileName: fileName, read: read, preview: preview, apply: apply, diff: diff, eventsPack: eventsPack, titleOf: titleOf };
 })(typeof window !== 'undefined' ? window : globalThis);

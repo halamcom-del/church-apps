@@ -247,7 +247,7 @@
   /* ================================================================ 더보기 */
   function more() {
     var app = A(), db = app.db;
-    return page(band('더보기', ''), '<ul class="list panel">' + navRow('#/exchange', 'send', lead(db) ? '교역자에게 보내기' : '부서 파일 주고받기', lead(db) ? '우리 부서 기록을 파일로 보내고 받기' : '부서 담당자의 기록을 받아 합치기') + navRow('#/export', 'share', '내보내기', '단톡 공지 · 보고서 인쇄 · 영수증 모음 · 엑셀 · 캘린더') + actRow('to-bulletin', 'church', '주보 만들기로 행사 보내기', '행사 소식을 주보 광고로') + '</ul>' +
+    return page(band('더보기', ''), '<ul class="list panel">' + navRow('#/exchange', 'send', lead(db) ? '교역자에게 보내기' : '부서 파일 주고받기', lead(db) ? '우리 부서 기록을 파일로 보내고 받기' : '부서 담당자의 기록을 받아 합치기') + navRow('#/export', 'share', '내보내기', '단톡 공지 · 보고서 인쇄 · 영수증 모음 · 엑셀 · 캘린더') + actRow('to-bulletin', 'church', '주보 만들기로 행사 보내기', '행사 소식을 주보 광고로') + actRow('to-finance', 'wallet', '교회 재정으로 지출 보내기', '청구·정산한 지출을 회계 담당자에게') + '</ul>' +
       '<ul class="list panel">' + navRow('#/templates', 'message', '문자 문구', '봉사자에게 보내는 문구') + (lead(db) ? '' : navRow('#/depts', 'layers', '부서', '이름 바꾸기 · 더하기 · 숨기기')) + navRow('#/settings', 'sliders', '설정', '쓰는 방법 · 회계연도 · 글자 크기 · 잠금') + navRow('#/data', 'database', '데이터', '백업 · 복원 · 초안 옮기기') + navRow('#/help', 'help', '도움말', '자주 묻는 질문') + '</ul>' +
       (app.installPrompt ? '<ul class="list panel">' + actRow('install', 'install', '홈 화면에 설치', '앱처럼 열고, 인터넷 없이도 씁니다') + '</ul>' : '') + (root.Family ? Family.listHtml('edu', I) : '') + '<p class="saved-note">교육부서 운영 ' + esc(app.VERSION) + '</p>');
   }

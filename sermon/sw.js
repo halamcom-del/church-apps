@@ -1,6 +1,6 @@
 /* 설교 워크벤치 2.0 — service worker (오프라인 우선)
    버전을 올리면 새 캐시를 받고, 앱이 "새 버전" 알림을 띄웁니다. */
-var VERSION = 'sermon-2.4.0';
+var VERSION = 'sermon-2.4.1';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css', 'css/face.css',

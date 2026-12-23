@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var MJ = root.MJ, esc = MJ.esc, I = MJ.icon, V = MJ.Views;
-  var VERSION = '2.4.0';
+  var VERSION = '2.4.1';
   var GROUP_KEY = 'mokjang-notebook.group';
 
   var App = MJ.App = {

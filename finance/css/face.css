@@ -1,0 +1,70 @@
+/* =========================================================================
+   교회 재정의 얼굴 — "통장": 보라 표지, 연보라 줄무늬 속지, 입금 파랑·출금 빨강
+   app.css 다음에 불러옵니다. 색은 여기 변수로만 고칩니다.
+   --lit / --lit-tint 는 교회력 절기 색(작은 표시에만 씀)
+   ========================================================================= */
+:root {
+  --season: #4F2D82; --season-tint: #8E6CC4; --season-soft: #ECE4F7; --cover: #4F2D82; --cover-line: #B79BE0;
+  --money-in: #1B4E9B; --money-out: #A8261E; --stripe: #F6F2FC;
+  --ground: #EFEBF5; --surface: #FFFFFF; --surface-2: #F5F1FA; --line: #DDD4EA; --line-strong: #AC9BC6;
+  --ink: #1F1530; --ink-2: #4B3F5F; --ink-3: #675A7C;
+  --shadow-1: none; --r-sm: 4px; --r-md: 8px; --r-lg: 8px;
+}
+:root[data-theme="dark"] {
+  --season: #7449B3; --season-tint: #CDB6F2; --season-soft: #2E2342 !important; --cover: #2B1B45; --cover-line: #6D4FA0;
+  --money-in: #96BEF7; --money-out: #FF9F94; --stripe: #211A2E;
+  --ground: #120E19; --surface: #1B1525; --surface-2: #282036; --line: #3A2F4C; --line-strong: #6A5A85;
+  --ink: #F5F0FC; --ink-2: #D2C7E1; --ink-3: #AC9FC0;
+}
+.lit { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; font-size: calc(13px * var(--fs)); font-weight: 650; white-space: nowrap; }
+.lit::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--lit-tint); }
+.panel { border: 1px solid var(--line); }
+.notice.season-tip { border-left: 1px solid var(--line); }
+.band { background: var(--cover); color: #fff; transition: none; }
+a.btn { text-decoration: none; }
+
+/* 표지: 안쪽 가는 테두리와 남은 돈 */
+.cover { position: relative; background: var(--cover); color: #fff; padding: calc(var(--safe-t) + 22px) var(--s5) calc(var(--s5) + 38px); }
+.cover::after { content: ""; position: absolute; inset: calc(var(--safe-t) + 8px) 8px 38px; border: 1px solid var(--cover-line); border-radius: 6px; pointer-events: none; }
+.cover > * { max-width: 672px; margin-left: auto; margin-right: auto; }
+.cv-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-size: var(--t-md); font-weight: 700; padding: 0 2px; }
+.cv-top > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover h1 { margin-top: var(--s4); font-weight: 800; line-height: 1.15; }
+.cover h1 small { display: block; font-size: var(--t-sm); font-weight: 600; margin-bottom: 4px; }
+.cover h1 span { display: block; font-size: min(calc(36px * var(--fs)), 11.2vw); letter-spacing: -.02em; white-space: nowrap; }
+.cv-funds { list-style: none; padding: 0; margin-top: var(--s4); display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(140px * var(--fs)), 1fr)); gap: 0 var(--s5); }
+.cv-funds li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); padding: 6px 0; border-top: 1px solid rgba(255,255,255,.24); font-size: var(--t-sm); }
+.cv-funds li span { white-space: nowrap; } .cv-funds b { font-weight: 700; white-space: nowrap; } .cv-funds .neg { color: #FFC2BA; }
+.cv-month { margin-top: var(--s3); font-size: var(--t-sm); padding-bottom: var(--s2); }
+.quick { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, 1fr); max-width: 688px; margin: -28px auto 0; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; width: calc(100% - 32px); }
+.quick button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 58px; border: 0; background: transparent; color: var(--season); font-size: var(--t-md); font-weight: 760; cursor: pointer; white-space: nowrap; }
+:root[data-theme="dark"] .quick button { color: var(--season-tint); }
+.quick button + button { border-left: 1px solid var(--line); }
+.quick button:hover { background: var(--surface-2); }
+.band-add { border-radius: 6px; } :root[data-theme="dark"] .band-add { background: #F1E9FC; color: #3F2169; }
+.year-pick .select { border-radius: 6px; }
+
+/* 아래 메뉴: 통장 옆 견출지 */
+.tabbar { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 1px solid var(--line-strong); padding: 0 6px var(--safe-b); gap: 4px; }
+.tabbar a { font-size: 12px; min-height: 62px; border-radius: 0 0 8px 8px; margin-bottom: 6px; }
+.tabbar a[aria-current="page"], :root[data-theme="dark"] .tabbar a[aria-current="page"] { background: var(--season); color: #fff; }
+.tabbar .dot { font-size: 11px; background: #B3261E; color: #fff; } .tabbar a[aria-current="page"] .dot { box-shadow: 0 0 0 1.5px #fff; }
+.seg { border-radius: 8px; } .seg button { border-radius: 6px; }
+.onboard h2 { text-wrap: balance; }
+@media (min-width: 1000px) { .tabbar { padding: calc(var(--safe-t) + 14px) 8px; } .tabbar a { border-radius: 8px; margin: 0; } .cover h1 span { font-size: calc(46px * var(--fs)); } }
+.money-wrap .input.money { padding-right: 34px; }
+.bk-acts .btn { padding: 0 10px; min-height: 42px; } .bk-acts .btn.ghost { color: var(--season); } :root[data-theme="dark"] .bk-acts .btn.ghost { color: var(--season-tint); }
+label.btn { font-size: var(--t-sm); } label.btn.block { font-size: var(--t-md); }
+.bsteps li + li::before { right: calc(50% + 19px); width: calc(100% - 38px); }
+.bsteps li.cur + li::before { background: var(--line-strong); }
+:root[data-theme="dark"] .bsteps .cur span { color: #fff; }
+.sum3 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2) 10px; }
+.mon-bars i[style="width:0.0%"] { visibility: hidden; }
+.share-grid .btn.block { font-size: var(--t-sm); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: var(--s3); }
+/* 큰 글씨에서도 금액이 두 줄로 꺾이지 않게 */
+.notes output { white-space: nowrap; }
+:root:is([style*="--fs: 1.12"], [style*="--fs: 1.25"], [style*="--fs: 1.4"]) .notes li { grid-template-columns: 64px auto minmax(0, 1fr); gap: 6px; }
+:root:is([style*="--fs: 1.12"], [style*="--fs: 1.25"], [style*="--fs: 1.4"]) .notes :is(.note, output) { font-size: 17px; }
+:root:is([style*="--fs: 1.12"], [style*="--fs: 1.25"], [style*="--fs: 1.4"]) .stepper input { width: 48px; font-size: 20px; }
+:root[style*="--fs: 1.4"] .bar-band .lit { display: none; }

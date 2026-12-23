@@ -15,7 +15,8 @@
     { key: 'newcomer', name: '새가족 돌봄', who: '새가족 담당', color: '#23607A' },
     { key: 'planner', name: '절기 설교 플래너', who: '교역자', color: '#34508F' },
     { key: 'edu', name: '교육부서 운영', who: '교육부서 담당', color: '#A8482B' },
-    { key: 'bulletin', name: '주보 만들기', who: '주보 담당', color: '#46525E' }
+    { key: 'bulletin', name: '주보 만들기', who: '주보 담당', color: '#46525E' },
+    { key: 'finance', name: '교회 재정', who: '회계·계수위원', color: '#4F2D82' }
   ];
 
   function loc() { return root.location || { protocol: '', pathname: '' }; }
@@ -23,7 +24,7 @@
   function here() {
     var l = loc();
     if (!/^https?:$/.test(l.protocol)) return null;
-    var m = String(l.pathname).match(/\/(mokjang|conti|sermon|newcomer|planner|edu|bulletin)\/(index\.html)?$/);
+    var m = String(l.pathname).match(/\/(mokjang|conti|sermon|newcomer|planner|edu|bulletin|finance)\/(index\.html)?$/);
     return m ? m[1] : null;
   }
   function others(current) {
@@ -97,6 +98,14 @@
       christmas: '성탄 예배 주보는 인쇄 날짜를 앞당겨 잡아 두세요',
       yearend: '송구영신·신년 예배 주보까지 함께 준비하세요',
       _: '이 날 예배 순서와 광고를 미리 확인하세요'
+    },
+    finance: {
+      newyear: '기부금 영수증을 드리고, 지난해를 마감할 때입니다',
+      christmas: '절기헌금 봉투와 계수위원 순서를 미리 확인하세요',
+      easter: '절기헌금 봉투와 계수위원 순서를 미리 확인하세요',
+      thanksgiving: '절기헌금 봉투와 계수위원 순서를 미리 확인하세요',
+      yearend: '송구영신 예배 헌금은 드린 날짜로 적어 주세요',
+      _: '이 날 헌금을 셀 두 분을 미리 정해 두세요'
     }
   };
   /* 오늘부터 days일 안의 가장 가까운 특별한 날 하나와 앱별 한 줄 */
