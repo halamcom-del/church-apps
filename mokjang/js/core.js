@@ -605,7 +605,25 @@
     return res;
   }
 
+  /* 9호 목장 교안에서 온 모임(church-apps.meeting): 제목·본문·질문·해 볼 일·기도제목. 같은 날 기록이 있으면 빈칸만 채움 */
+  var MEETING_FORMAT = 'church-apps.meeting';
+  function readMeetingPack(o) {
+    if (!(o && o.format === MEETING_FORMAT && o.meeting && typeof o.meeting === 'object')) return null;
+    var m = o.meeting, s = function (v, n) { return str(v).trim().slice(0, n); }, L = function (v) { return (Array.isArray(v) ? v : []).map(function (x) { return s(x, 400); }).filter(Boolean).slice(0, 30); };
+    return { date: /^20\d{2}-\d{2}-\d{2}$/.test(str(m.date)) ? m.date : todayISO(), title: s(m.title, 120), passage: s(m.passage, 100), summary: s(m.summary, 1500), questions: L(m.questions).join('\n'), next: L(m.next), prayers: L(m.prayers) };
+  }
+  function importMeeting(db, p, gid) {
+    if (!p || !byId(db.groups, gid)) return null;
+    var mt = db.meetings.filter(function (x) { return x.groupId === gid && x.date === p.date; })[0], isNew = !mt, n = 0;
+    if (isNew) { mt = { id: uid('mt'), groupId: gid, date: p.date, title: '', passage: '', summary: '', notes: '', questions: '', notesSensitive: false, attend: {}, visitors: [], nextWeek: [], createdAt: now().toISOString() }; db.meetings.push(mt); }
+    ['title', 'passage', 'summary', 'questions'].forEach(function (k) { if (p[k] && !str(mt[k]).trim()) { mt[k] = p[k]; n++; } });
+    p.next.forEach(function (t) { if (!mt.nextWeek.some(function (x) { return x.text === t; })) { mt.nextWeek.push({ id: uid('t'), text: t, done: false }); n++; } });
+    p.prayers.forEach(function (t) { if (!db.prayers.some(function (x) { return x.groupId === gid && !x.answered && x.text === t; })) { db.prayers.push({ id: uid('p'), groupId: gid, memberId: '', meetingId: mt.id, date: p.date, text: t, answered: false, answeredAt: '', answerNote: '', prayedCount: 0, lastPrayedAt: '', sensitive: false, createdAt: now().toISOString() }); n++; } });
+    return { meeting: mt, isNew: isNew, filled: n };
+  }
+
   Object.assign(MJ, {
+    MEETING_FORMAT: MEETING_FORMAT, readMeetingPack: readMeetingPack, importMeeting: importMeeting,
     ATT: ATT, ATT_KEYS: ATT_KEYS, ROLES: ROLES, MSTATUS: MSTATUS, VISIT_TYPES: VISIT_TYPES, WD: WD,
     NEWCOMER_STEPS: NEWCOMER_STEPS, CADENCES: CADENCES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES, TEMPLATE_LABELS: TEMPLATE_LABELS,
     now: now, setNow: setNow, esc: esc, uid: uid, pad: pad, isoOf: isoOf, todayISO: todayISO, hhmm: hhmm,

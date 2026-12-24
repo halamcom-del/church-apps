@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var LP = root.LP, R = LP.Reports, esc = LP.esc, I = LP.icon, V = LP.Views;
-  var VERSION = '1.3.1';
+  var VERSION = '1.3.2';
 
   var App = LP.App = {
     VERSION: VERSION, db: LP.emptyDB(), season: null, seasonFixed: false, installPrompt: null,

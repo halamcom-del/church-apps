@@ -504,6 +504,11 @@
   var FROM_PLANNER = { idea: 'idea', study: 'study', draft: 'draft', done: 'ready' };
   function statusIdx(v) { for (var i = 0; i < STATUS.length; i++) if (STATUS[i].v === v) return i; return 0; }
   function isPlanPack(o) { return !!(o && o.format === PLAN_FORMAT && Array.isArray(o.items)); }
+  /* 9호 목장 교안으로: 제목·본문·핵심·나눔 질문만. 원고·주해·메모·돌아보기는 보내지 않음 */
+  function guidePack(p) {
+    return { format: 'church-apps.sermon-guide', v: 1, from: 'sermon', sentAt: now().toISOString(), sermon: { ref: p.id, date: p.date, title: p.title || '', scripture: p.scripture || '', preacher: p.preacher || '', series: p.series || '', bigIdea: p.bigIdea || '',
+      questions: String((p.share && p.share.questions) || '').split('\n').map(function (q) { return q.trim(); }).filter(Boolean) } };
+  }
   function planPack(db, projects) {
     return { format: PLAN_FORMAT, v: 1, from: 'sermon', sender: db.settings.preacher || '', exportedAt: now().toISOString(),
       items: projects.map(function (p) {
@@ -738,7 +743,7 @@
     delivery: delivery, normPlace: normPlace, deliveriesOf: deliveriesOf, actualMinutes: actualMinutes, addDelivery: addDelivery, recordMinutes: recordMinutes,
     placeWarnings: placeWarnings, placeWarningText: placeWarningText, placeStats: placeStats, knownPlaces: knownPlaces,
     TEMPLATES: TEMPLATES, templateOf: templateOf, templatePoints: templatePoints, applyTemplate: applyTemplate,
-    PLAN_FORMAT: PLAN_FORMAT, isPlanPack: isPlanPack, planPack: planPack, planWindow: planWindow, mergePlans: mergePlans,
+    PLAN_FORMAT: PLAN_FORMAT, isPlanPack: isPlanPack, planPack: planPack, guidePack: guidePack, planWindow: planWindow, mergePlans: mergePlans,
     CPM_DEFAULT: CPM_DEFAULT, CPM_MIN: CPM_MIN, CPM_MAX: CPM_MAX, WORSHIP_TYPES: WORSHIP_TYPES, TRADITION_TYPES: TRADITION_TYPES, STATUS: STATUS,
     WORD_PALETTE: WORD_PALETTE, CALIBRATION: CALIBRATION, WD: WD,
     now: now, setNow: setNow, esc: esc, uid: uid, pad: pad, isoOf: isoOf, todayISO: todayISO, parseISO: parseISO, fmtDate: fmtDate, fmtMD: fmtMD,

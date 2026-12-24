@@ -563,7 +563,7 @@
       body = '<div class="panel pad"><p class="confirm-text">설교 전체(본문·원어·전승·원고·나눔 질문)를 파일 하나로 보냅니다. 받는 사람이 설교 워크벤치에서 <b>데이터 → 설교 파일 가져오기</b>로 열면 그대로 들어갑니다.</p><p class="hint">' + I('lock') + ' 설교 후 돌아보기는 빠집니다.</p></div>';
       acts = '<button class="btn primary" type="button" data-act="send-file" data-id="' + esc(p.id) + '">' + I('share') + '파일 보내기</button>';
     } else {
-      body = '<pre class="report-pre">' + esc(exportText(p, t)) + '</pre>' + (t === 'handout' ? '<div class="paper">' + R.handoutHtml(p, A().db.settings.church) + '</div>' : '');
+      body = '<pre class="report-pre">' + esc(exportText(p, t)) + '</pre>' + (t === 'handout' ? '<section class="panel pad"><p class="confirm-text"><b>네 단계 교안으로 만들려면</b> 목장 교안 앱으로 보내세요. 제목·본문·핵심 문장·나눔 질문만 가고, 원고와 돌아보기는 가지 않습니다.</p><button class="btn block" type="button" data-act="to-guide" data-id="' + esc(p.id) + '">' + I('share') + '목장 교안으로 보내기</button></section><div class="paper">' + R.handoutHtml(p, A().db.settings.church) + '</div>' : '');
       acts = '<button class="btn primary" type="button" data-act="exp-share" data-id="' + esc(p.id) + '">' + I('share') + '보내기</button>' +
         '<button class="btn" type="button" data-act="exp-copy" data-id="' + esc(p.id) + '">' + I('copy') + '복사</button>' +
         (t === 'md' ? '<button class="btn" type="button" data-act="exp-md" data-id="' + esc(p.id) + '">' + I('download') + '.md 저장</button>' : '') +

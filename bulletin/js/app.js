@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   var WB = root.WB, R = WB.Reports, X = WB.Exchange, esc = WB.esc, I = WB.icon, V = WB.Views, Paper = WB.Paper;
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var SHARE_DEFAULT = { prayers: false, duties: false, people: true, texts: true };
 
   var App = WB.App = {

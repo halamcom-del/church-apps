@@ -1,0 +1,24 @@
+/* =========================================================================
+   목장 교안 1.0 — 종이 (미리보기와 인쇄가 같은 모양)
+   .pg = 한 면. --z 글자 배율, --wl 적는 줄 높이는 app.js fitPage가 정함. 흑백 인쇄에서도 읽히게 색은 띠에만 씀
+   ========================================================================= */
+.measure { position: fixed; left: -9999px; top: 0; width: 210mm; visibility: hidden; pointer-events: none; }
+.pg, .lead { background: #fff; color: #1A1814; color-scheme: light; font-size: 10.5pt; line-height: 1.55; letter-spacing: -.01em; }
+.pg { --z: 1; --wl: 7mm; overflow: hidden; font-size: calc(10.5pt * var(--z)); } .pg.a4 { width: 210mm; height: 296mm; padding: 13mm 14mm; } .pg.a5 { width: 148.5mm; height: 209mm; padding: 11mm 12mm; } .pg-in { height: 100%; } .sheet2 { display: flex; width: 297mm; height: 209mm; }
+.lead { width: 182mm; }
+:is(.pg, .lead) :is(h1, h2) { letter-spacing: -.02em; } :is(.pg, .lead) h1 { font-size: 2em; font-weight: 800; line-height: 1.2; } :is(.pg, .lead) h2 { font-size: 1.12em; font-weight: 800; }
+.ph { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; padding-bottom: .6em; border-bottom: 2.5px solid #1A1814; } .ph-k { font-size: .9em; font-weight: 650; } .ph-d { font-size: .86em; text-align: right; white-space: nowrap; }
+.pw { margin-top: .8em; } .pw-r { margin-bottom: .2em; } .pw dl { margin: .5em 0 0; font-size: .9em; } .pw dl div { display: flex; gap: .7em; } .pw dt { font-weight: 750; white-space: nowrap; } .pw dd { margin: 0; color: #3D3A32; }
+.ps, .pe, .pm, .pg section { margin-top: 1em; } .ps h2 { display: inline-block; padding: .1em .7em; border-radius: 4px; background: var(--st-c); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.ps ol { margin: .45em 0 0; padding-left: 1.45em; } .ps li { font-weight: 640; } .ps li + li { margin-top: .5em; } .ps li::marker { font-weight: 800; }
+.wl { display: block; height: var(--wl, 7mm); border-bottom: 1px solid #A9A598; } .tight .wl + .wl { display: none; }
+.pe { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; padding-top: .7em; border-top: 1px solid #1A1814; } .pe ul { margin: .25em 0 0; padding-left: 1.2em; } .pe .box { list-style: none; padding: 0; } .pe .box li { display: flex; gap: .5em; } .pe .box li::before { content: ""; flex: 0 0 auto; width: .8em; height: .8em; margin-top: .38em; border: 1.3px solid #1A1814; border-radius: 2px; }
+.a5 .pe { grid-template-columns: 1fr; gap: 1em; } .a5 .pg-in > :first-child { margin-top: 0; }
+.cov { height: 100%; display: flex; flex-direction: column; } .cov h1 { margin-top: 24mm; padding-top: 6mm; border-top: 5px solid #1A1814; font-size: 2.7em; text-wrap: balance; } .cov-r { font-size: 1.15em; font-weight: 650; margin-top: 3mm; } .cov-m { margin-top: 12mm; font-size: 1.1em; } .cov-d { margin-top: auto; } .cov-n { margin-top: 6mm; display: flex; gap: 3mm; align-items: flex-end; } .cov-n i { flex: 0 0 45mm; border-bottom: 1px solid #1A1814; }
+.ltime { width: 100%; border-collapse: separate; border-spacing: 1mm 0; margin: 3mm -1mm 0; table-layout: fixed; } .ltime td { padding: 1.5mm 2mm; background: var(--st-c); font-size: .86em; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .ltime td > * { display: block; }
+.lead .lq { font-size: 1.1em; font-weight: 750; } .lead li { break-inside: avoid; font-weight: 400; } .lead li + li { margin-top: .9em; } .lead h2 { display: table; break-after: avoid; } .lead .pe li + li { margin-top: 0; } .lt { font-size: .93em; color: #34312A; margin-top: .15em; } .lt b { color: #1A1814; margin-right: .3em; } .lead section { margin-top: 1.1em; } .lead :is(.lp, .pe, .pw, .pm) { break-inside: avoid; } .lp p { color: #34312A; }
+.pv.leader { padding: 14mm; background: #fff; } .pv { border: 1px solid #C9C6BA; background: #fff; } .pv .sheet2 + .sheet2 { border-top: 1px dashed #8E8B80; } .pv .sheet2 .pg:first-child { border-right: 1px dashed #C9C6BA; }
+@media print {
+  body.printing { background: #fff; } body.printing > *:not(.print-root) { display: none !important; } body.printing > .print-root { display: block; }
+  .print-root .sheet2 + .sheet2 { break-before: page; } .print-root .lead { width: auto; } .print-root .pg.a4, .print-root .sheet2 { break-inside: avoid; }
+}

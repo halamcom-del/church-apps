@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var ED = root.ED, esc = ED.esc, I = ED.icon, V = ED.Views, R = ED.Reports, X = ED.Exchange, S = ED.Store, F = V.field;
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
 
   var App = ED.App = {
     VERSION: VERSION, db: ED.emptyDB(), season: null, seasonFixed: false, installPrompt: null, wide: false, route: { name: 'home', id: '', q: {} },

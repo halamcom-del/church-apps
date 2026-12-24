@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var MJ = root.MJ, esc = MJ.esc, I = MJ.icon, V = MJ.Views;
-  var VERSION = '2.4.1';
+  var VERSION = '2.5.0';
   var GROUP_KEY = 'mokjang-notebook.group';
 
   var App = MJ.App = {
@@ -463,6 +463,7 @@
     readFile(file).then(function (txt) {
       var obj; try { obj = JSON.parse(txt); } catch (e) { toast('파일을 읽지 못했습니다 (JSON이 아님)'); return; }
       if (MJ.isNewcomerPack(obj)) { newcomerImport(obj); return; }
+      if (MJ.readMeetingPack(obj)) { meetingImport(MJ.readMeetingPack(obj)); return; }
       if (MJ.Security.isEncrypted(obj)) {
         openSheet('암호 백업 열기', V.field('백업할 때 정한 비밀번호', '<input class="input" type="password" name="pass" autocomplete="off" autofocus>'), function (f) {
           MJ.Security.decryptJSON(obj, f.pass || '').then(function (plain) { setTimeout(function () { doRestore(plain); }, 50); }, function () { toast('비밀번호가 맞지 않습니다'); });
@@ -487,6 +488,20 @@
       setGroup(f.gid, true); flush(); go('#/members');
       toast(r.added.length + '명을 새가족으로 넣었습니다' + (r.skipped.length ? ' (이미 있는 ' + r.skipped.length + '명 건너뜀)' : ''), '되돌리기', function () { restoreSnap(snap); });
     }, { ok: '목원으로 넣기' });
+  }
+
+  /* 9호 목장 교안에서 받은 모임: 어느 목장인지 고르면 그날 기록의 빈칸을 채움 */
+  function meetingImport(p) {
+    var db = App.db; if (!p) return; if (!db.groups.length) { toast('목장을 먼저 만들어 주세요'); return; }
+    var pre = (App.curGroup() || db.groups[0]).id;
+    openSheet('교안에서 모임 받기', '<p class="confirm-text"><b>' + esc(MJ.fmtMD(p.date)) + '</b> ' + esc([p.title, p.passage].filter(Boolean).join(' · ')) + '</p>' +
+      V.field('어느 목장 모임인가요', '<select class="select" name="gid">' + db.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === pre ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select>') +
+      '<p class="hint">제목·본문·나눔 질문·해 볼 일·기도제목을 채웁니다. 이미 적은 것은 그대로 두고 빈칸만 채웁니다.</p>', function (f) {
+      var snap = snapshot(), r = MJ.importMeeting(App.db, p, f.gid); if (!r) return;
+      if (typeof Family !== 'undefined') Family.clearFrom('guide', 'mokjang');
+      setGroup(f.gid, true); flush(); go('#/meeting/' + r.meeting.id);
+      toast(r.isNew ? '모임 기록을 만들었습니다. 출석을 적어 주세요' : r.filled ? '그날 기록의 빈칸을 채웠습니다' : '이미 모두 적혀 있습니다', '되돌리기', function () { restoreSnap(snap); });
+    }, { ok: '모임 기록에 넣기' });
   }
 
   /* ---------------------------------------------------------------- 기도 모드 */
@@ -662,6 +677,7 @@
       case 'go': go(d.href); break;
       case 'pick-group': pickGroupSheet(); break;
       case 'new-meeting': createMeeting(d.date); break;
+      case 'take-guide': meetingImport(MJ.readMeetingPack(Family.peekFrom('guide', 'mokjang'))); break;
       case 'open-meeting': go('#/meeting/' + id); break;
       case 'att': {
         if (!mt) return;

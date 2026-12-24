@@ -171,6 +171,8 @@
     var app = A(), db = app.db, g = app.curGroup();
     if (!g) return band('home') + '<main class="view nb">' + onboarding() + '</main>';
     var h = [];
+    var box = root.Family ? MJ.readMeetingPack(Family.peekFrom('guide', 'mokjang')) : null;
+    if (box) h.push('<button class="notice" data-act="take-guide" type="button">' + I('download') + '<span><b>목장 교안에서 모임이 왔습니다.</b> ' + esc(MJ.fmtMD(box.date) + ' ' + box.title) + '</span>' + I('right', 'sm') + '</button>');
     var miss = MJ.missingMeeting(db, g);
     if (miss) {
       h.push('<button class="notice warn" data-act="new-meeting" data-date="' + miss + '" type="button">' + I('alert') +

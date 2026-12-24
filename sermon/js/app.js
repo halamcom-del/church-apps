@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var SB = root.SB, R = SB.Reports, B = SB.Bible, esc = SB.esc, I = SB.icon, V = SB.Views;
-  var VERSION = '2.4.1';
+  var VERSION = '2.5.0';
   var WIDE_Q = '(min-width: 1100px)';
 
   var wide = root.matchMedia && matchMedia(WIDE_Q).matches;
@@ -203,6 +203,11 @@
       return;
     }
     shareFile(JSON.stringify(pkg), '설교준비-플래너로-' + SB.todayISO() + '.plan.json', 'application/json');
+  }
+  function sendToGuide(p) {
+    var pkg = SB.guidePack(p); if (!pkg.sermon.title && !pkg.sermon.scripture) { toast('제목이나 본문을 먼저 적어 주세요'); return; }
+    if (typeof Family !== 'undefined' && Family.here() && Family.sendFrom('sermon', 'guide', pkg)) { toast('목장 교안에 넣어 두었습니다', '열기', function () { location.href = '../guide/'; }); return; }
+    shareFile(JSON.stringify(pkg), '목장교안으로-' + p.date + '.sermon-guide.json', 'application/json');
   }
   function doRestore(obj) {
     if (SB.isPlanPack(obj)) { takePlans(obj); return; }
@@ -439,6 +444,7 @@
       case 'pick-restore': { var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.onchange = function () { if (inp.files[0]) handleFiles([inp.files[0]]); }; inp.click(); break; }
       case 'take-plans': { var box = typeof Family !== 'undefined' && Family.peek('sermon'); if (box) { Family.clear('sermon'); takePlans(box); } break; }
       case 'to-planner': sendToPlanner(); break;
+      case 'to-guide': sendToGuide(SB.byId(App.db.projects, id)); break;
       case 'backup': {
         var txt = JSON.stringify(backupObj(), null, 1);
         shareFile(txt, backupName(), 'application/json').then(function (ok) { if (ok) { s.lastBackupAt = SB.now().toISOString(); save(); if (App.route.name === 'home' || App.route.name === 'data') refresh(); } });
