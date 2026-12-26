@@ -255,7 +255,7 @@
     var ready = rec && rec.kind === 'advance';
     h += '<div class="panel next-card' + (ready ? ' ready' : '') + '" aria-label="다음 걸음"><span class="nc-ico">' + I(ready ? 'check' : n.stage === 'settled' ? 'users' : 'flag') + '</span><div class="nc-text"><b>' + esc(NC.nextStep(db, n)) + '</b>' + (rec && rec.kind === 'blocked' ? '<span>' + esc(rec.label) + ': ' + esc(rec.reason) + '</span>' : '') + '</div>' +
       (rec && rec.kind === 'advance' ? '<button class="btn primary" type="button" data-act="apply-rec" data-id="' + esc(n.id) + '">' + (rec.to === 'settled' ? '정착 완료로' : esc(NC.stageOf(rec.to).label) + '으로') + ' 옮기기</button>' : '') +
-      (n.stage === 'settled' ? '<button class="btn" type="button" data-act="to-mokjang" data-id="' + esc(n.id) + '">' + I('send') + '목장 수첩으로 보내기</button>' : '') + '</div>';
+      (n.stage === 'settled' ? '<button class="btn" type="button" data-act="to-mokjang" data-id="' + esc(n.id) + '">' + I('send') + '목장 수첩으로 보내기</button><button class="btn" type="button" data-act="to-people" data-id="' + esc(n.id) + '">' + I('users') + '교인 명부로 보내기</button>' : '') + '</div>';
     /* 다시 알려 주기 */
     if (NC.isSnoozed(n) || NC.snoozeReturned(n)) {
       var back = NC.snoozeReturned(n);

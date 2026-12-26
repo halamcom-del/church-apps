@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var MJ = root.MJ, esc = MJ.esc, I = MJ.icon, V = MJ.Views;
-  var VERSION = '2.5.0';
+  var VERSION = '2.6.0';
   var GROUP_KEY = 'mokjang-notebook.group';
 
   var App = MJ.App = {
@@ -463,10 +463,11 @@
     readFile(file).then(function (txt) {
       var obj; try { obj = JSON.parse(txt); } catch (e) { toast('파일을 읽지 못했습니다 (JSON이 아님)'); return; }
       if (MJ.isNewcomerPack(obj)) { newcomerImport(obj); return; }
+      if (MJ.readFlock(obj)) { flockImport(MJ.readFlock(obj)); return; }
       if (MJ.readMeetingPack(obj)) { meetingImport(MJ.readMeetingPack(obj)); return; }
       if (MJ.Security.isEncrypted(obj)) {
-        openSheet('암호 백업 열기', V.field('백업할 때 정한 비밀번호', '<input class="input" type="password" name="pass" autocomplete="off" autofocus>'), function (f) {
-          MJ.Security.decryptJSON(obj, f.pass || '').then(function (plain) { setTimeout(function () { doRestore(plain); }, 50); }, function () { toast('비밀번호가 맞지 않습니다'); });
+        openSheet('암호가 걸린 파일', V.field('백업할 때 정했거나, 보낸 분에게 들은 비밀번호', '<input class="input" type="password" name="pass" autocomplete="off" autofocus>'), function (f) {
+          MJ.Security.decryptJSON(obj, f.pass || '').then(function (plain) { setTimeout(function () { if (MJ.readFlock(plain)) flockImport(MJ.readFlock(plain)); else doRestore(plain); }, 50); }, function () { toast('비밀번호가 맞지 않습니다'); });
         }, { ok: '열기' });
       } else doRestore(obj);
     });
@@ -487,6 +488,20 @@
       if (!r.added.length) { toast(r.skipped.length ? '이미 있는 분입니다: ' + r.skipped.join(', ') : '넣을 분이 없습니다'); return; }
       setGroup(f.gid, true); flush(); go('#/members');
       toast(r.added.length + '명을 새가족으로 넣었습니다' + (r.skipped.length ? ' (이미 있는 ' + r.skipped.length + '명 건너뜀)' : ''), '되돌리기', function () { restoreSnap(snap); });
+    }, { ok: '목원으로 넣기' });
+  }
+
+  /* 11호 교인 명부에서 받은 목장 식구 */
+  function flockImport(p) {
+    var db = App.db; if (!p) return; if (!db.groups.length) { toast('목장을 먼저 만들어 주세요'); return; }
+    var bare = function (s) { return String(s).replace(/\s/g, ''); }, pre = (db.groups.filter(function (g) { return p.groupName && bare(g.name) === bare(p.groupName); })[0] || App.curGroup() || db.groups[0]).id;
+    openSheet('교인 명부에서 식구 받기', '<p class="confirm-text">' + esc((p.by ? p.by + '께서 보낸 ' : '') + p.members.length + '명: ' + p.members.map(function (m) { return m.name; }).join(', ')) + '</p>' +
+      V.field('어느 목장에 넣을까요', '<select class="select" name="gid">' + db.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === pre ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select>') +
+      '<p class="hint">새로 온 분은 목원으로 넣고, 이미 있는 분은 빈칸만 채웁니다. 음력 생일은 메모에 적어 둡니다.</p>', function (f) {
+      var snap = snapshot(), r = MJ.importFlock(App.db, p, f.gid);
+      if (typeof Family !== 'undefined') Family.clearFrom('people', 'mokjang');
+      setGroup(f.gid, true); flush(); go('#/members');
+      toast(r.added.length + '명을 넣고 ' + r.filled.length + '명의 빈칸을 채웠습니다', '되돌리기', function () { restoreSnap(snap); });
     }, { ok: '목원으로 넣기' });
   }
 
@@ -677,6 +692,7 @@
       case 'go': go(d.href); break;
       case 'pick-group': pickGroupSheet(); break;
       case 'new-meeting': createMeeting(d.date); break;
+      case 'take-flock': flockImport(MJ.readFlock(Family.peekFrom('people', 'mokjang'))); break;
       case 'take-guide': meetingImport(MJ.readMeetingPack(Family.peekFrom('guide', 'mokjang'))); break;
       case 'open-meeting': go('#/meeting/' + id); break;
       case 'att': {

@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var ED = root.ED, esc = ED.esc, I = ED.icon, V = ED.Views, R = ED.Reports, X = ED.Exchange, S = ED.Store, F = V.field;
-  var VERSION = '1.2.1';
+  var VERSION = '1.3.0';
 
   var App = ED.App = {
     VERSION: VERSION, db: ED.emptyDB(), season: null, seasonFixed: false, installPrompt: null, wide: false, route: { name: 'home', id: '', q: {} },
@@ -316,6 +316,17 @@
     }, { ok: near ? '이 기기의 주보 만들기로 보내기' : '파일로 보내기 (.events.json)' });
   }
 
+  function spaceSheet() {
+    var db = App.db, L = ED.upcoming(ED.scope(db).events, 180); if (!L.length) { toast('앞으로 여섯 달 안에 보낼 행사가 없습니다'); return; }
+    var near = !!(root.Family && Family.here());
+    openSheet('장소 예약 신청하기', '<p class="confirm-text">행사 이름·부서·장소·날짜와 시각만 나갑니다. 공간을 맡은 분이 받아서 확정하고, 같은 행사를 다시 보내도 두 번 들어가지 않습니다.</p><ul class="list panel pick-list">' + L.map(function (e) { return '<li><label class="item"><span class="check big"><input type="checkbox" data-multi name="ids" value="' + esc(e.id) + '"' + (e.place ? ' checked' : '') + '><span></span></span><span class="main"><span class="title">' + esc(ED.eventTitle(e)) + '</span><span class="meta wrap">' + esc(ED.whenText(e)) + '</span><span class="meta wrap">' + (e.place ? esc(e.place) : '장소를 아직 적지 않음') + '</span></span></label></li>'; }).join('') + '</ul>', function (f) {
+      var pick = L.filter(function (e) { return (f.ids || []).indexOf(e.id) >= 0; }); if (!pick.length) { toast('보낼 행사를 골라 주세요'); return false; }
+      var pkg = X.bookingPack(db, pick);
+      if (near && Family.sendFrom('edu', 'space', pkg)) { toast('행사 ' + pick.length + '건을 신청했습니다. 공간·비품 앱을 열면 받습니다', '열기', function () { location.href = '../space/'; }); return; }
+      shareFile(JSON.stringify(pkg), R.safeName('교육부장소신청-' + ED.todayISO()) + '.booking.json', 'application/json');
+    }, { ok: near ? '이 기기의 공간·비품으로 보내기' : '파일로 보내기 (.booking.json)' });
+  }
+
   function financeSheet() {
     var db = App.db, L = X.spendable(db); if (!L.length) { toast('청구하거나 정산한 지출이 없습니다'); return; }
     var near = !!(root.Family && Family.here());
@@ -446,7 +457,7 @@
       case 'people-dept': setUi(u.people, 'dept', v); break;
       /* 내보내기·주고받기 */
       case 'send-dept': sendDept(v); break;
-      case 'to-bulletin': bulletinSheet(null); break; case 'to-finance': financeSheet(); break;
+      case 'to-bulletin': bulletinSheet(null); break; case 'to-finance': financeSheet(); break; case 'to-space': spaceSheet(); break;
       case 'exp-kind': setUi(u.exp, 'kind', v); break;
       case 'exp-days': setUi(u.exp, 'days', Number(v)); break;
       case 'chat-share': shareText('교육부서 안내', R.chatText(db, chatOpts())); break;

@@ -605,6 +605,23 @@
     return res;
   }
 
+  /* 11호 교인 명부에서 온 목장 식구(church-apps.flock): 새로 온 분은 목원으로, 이미 있는 분은 빈칸만 채움 */
+  var FLOCK_FORMAT = 'church-apps.flock';
+  function readFlock(o) {
+    if (!(o && o.format === FLOCK_FORMAT && Array.isArray(o.members))) return null;
+    var s = function (v, n) { return str(v).trim().slice(0, n); }, md = function (v) { return /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(str(v)) ? v : ''; };
+    var L = o.members.slice(0, 300).map(function (x) { x = x || {}; return { name: s(x.name, 40), role: s(x.role, 20), phone: s(x.phone, 30), birthday: md(x.birthday), lunar: s(x.lunarBirth, 30), wedding: md(x.wedding), family: s(x.family, 60), joined: /^\d{4}-\d{2}-\d{2}$/.test(str(x.joined)) ? x.joined : '' }; }).filter(function (x) { return x.name; });
+    return L.length ? { by: s(o.by, 40), groupName: s(o.groupName, 40), members: L } : null;
+  }
+  function importFlock(db, p, gid) {
+    var res = { added: [], filled: [], same: [] }; if (!p || !byId(db.groups, gid)) return res; var dg = function (v) { return str(v).replace(/\D/g, ''); };
+    p.members.forEach(function (x) {
+      var m = db.members.filter(function (y) { return y.groupId === gid && y.name === x.name && (!dg(x.phone) || !dg(y.phone) || dg(y.phone) === dg(x.phone)); })[0], lu = x.lunar ? '생일 ' + x.lunar : '', role = x.role && ROLES.indexOf(x.role) < 0 ? x.role : '';
+      if (!m) { m = { id: uid('m'), groupId: gid, name: x.name, role: ROLES.indexOf(x.role) >= 0 ? x.role : '목원', status: '활동', phone: x.phone, birthday: x.birthday, wedding: x.wedding, baptism: '', joined: x.joined, family: x.family, note: [role, lu].filter(Boolean).join(' · '), privateNote: '', cadence: 0, photo: '', noteSensitive: false, days: [], steps: NEWCOMER_STEPS.reduce(function (o, s) { o[s.k] = ''; return o; }, {}) }; db.members.push(m); res.added.push(m); return; }
+      var n = 0; ['phone', 'birthday', 'wedding', 'family', 'joined'].forEach(function (k) { if (x[k] && !str(m[k]).trim()) { m[k] = x[k]; n++; } }); if (lu && !m.birthday && str(m.note).indexOf(x.lunar) < 0) { m.note = (m.note ? m.note + ' / ' : '') + lu; n++; } (n ? res.filled : res.same).push(m);
+    }); return res;
+  }
+
   /* 9호 목장 교안에서 온 모임(church-apps.meeting): 제목·본문·질문·해 볼 일·기도제목. 같은 날 기록이 있으면 빈칸만 채움 */
   var MEETING_FORMAT = 'church-apps.meeting';
   function readMeetingPack(o) {
@@ -623,7 +640,7 @@
   }
 
   Object.assign(MJ, {
-    MEETING_FORMAT: MEETING_FORMAT, readMeetingPack: readMeetingPack, importMeeting: importMeeting,
+    readFlock: readFlock, importFlock: importFlock, MEETING_FORMAT: MEETING_FORMAT, readMeetingPack: readMeetingPack, importMeeting: importMeeting,
     ATT: ATT, ATT_KEYS: ATT_KEYS, ROLES: ROLES, MSTATUS: MSTATUS, VISIT_TYPES: VISIT_TYPES, WD: WD,
     NEWCOMER_STEPS: NEWCOMER_STEPS, CADENCES: CADENCES, DEFAULT_TEMPLATES: DEFAULT_TEMPLATES, TEMPLATE_LABELS: TEMPLATE_LABELS,
     now: now, setNow: setNow, esc: esc, uid: uid, pad: pad, isoOf: isoOf, todayISO: todayISO, hhmm: hhmm,

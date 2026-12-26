@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var MG = root.MG, esc = MG.esc, I = MG.icon, V = MG.Views, R = MG.Reports, X = MG.Exchange, S = MG.Store, F = V.field;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
 
   var App = MG.App = {
     VERSION: VERSION, db: MG.emptyDB(), season: null, seasonFixed: false, installPrompt: null, recv: null, route: { name: 'home', id: '' },

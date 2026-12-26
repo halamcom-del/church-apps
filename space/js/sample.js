@@ -1,0 +1,27 @@
+/* =========================================================================
+   교회 공간·비품 1.0 — sample (모두 가상의 교회·사람. 전화번호는 010-0000-00xx)
+   ========================================================================= */
+(function (root) {
+  'use strict';
+  var SP = root.SP;
+  function build() {
+    var t = SP.todayISO(), W = SP.weekOf(t), sun = SP.parseISO(t).getDay() === 0 ? t : SP.shiftDays(W[0], 7), d = function (n) { return SP.shiftDays(t, n); }, at = function (n, h) { var x = SP.parseISO(d(n)); x.setHours(h); return x.toISOString(); };
+    var S = [['s_main', '대예배실', '본관', '2층', 300, 'worship', '음향 · 빔프로젝터 · 피아노'], ['s_small', '소예배실', '본관', '1층', 60, 'worship', '피아노 · 화면'], ['s_fell', '친교실', '본관', '지하', 120, 'banquet', '주방 · 긴 상 20개'], ['s_edu', '교육관 큰방', '교육관', '2층', 80, 'groups', '칸막이로 나눌 수 있음'], ['s_edu1', '교육관 1실', '교육관', '2층', 40, 'groups', '칠판'], ['s_edu2', '교육관 2실', '교육관', '2층', 40, 'groups', '칠판'], ['s_sem', '세미나실', '교육관', '3층', 24, 'u', 'TV 화면 · 화이트보드']].map(function (a) { return { id: a[0], name: a[1], building: a[2], floor: a[3], cap: a[4], setup: a[5], amen: a[6], parentId: /^s_edu[12]$/.test(a[0]) ? 's_edu' : '', approve: true }; });
+    var I = [['i_mic', '무선 마이크', '음향', 6, '방송실 선반'], ['i_spk', '이동식 스피커', '음향', 2, '방송실'], ['i_beam', '휴대용 빔프로젝터', '영상', 1, '사무실 장'], ['i_chair', '접는 의자', '책상·의자', 80, '친교실 창고'], ['i_table', '접는 책상', '책상·의자', 20, '친교실 창고'], ['i_urn', '보온 물통', '주방', 3, '주방 아래 칸'], ['i_tent', '행사용 천막', '행사', 2, '주차장 창고']].map(function (a) { return { id: a[0], name: a[1], cat: a[2], total: a[3], loc: a[4], status: 'ok' }; });
+    I[1].status = 'check'; I[1].note = '오른쪽 스피커에서 가끔 지직거림';
+    var B = function (id, sp, title, dept, date, a, z, o) { return Object.assign({ id: id, spaceId: sp, title: title, dept: dept, date: date, start: a, end: z, status: 'ok' }, o || {}); }, prep = SP.TASKS.pre.slice(0, 3).map(function (x, i) { return { id: 'tk' + i, text: x, when: 'pre', done: i === 0 }; }).concat(SP.TASKS.post.slice(0, 3).map(function (x, i) { return { id: 'tz' + i, text: x, when: 'post' }; }));
+    var books = [
+      B('b1', 's_small', '새벽기도회', '예배부', t, '05:30', '06:30'), B('b2', 's_sem', '구역장 모임', '구역부', t, '10:30', '12:00', { who: '김예시 권사', phone: '010-0000-0011', people: 14, plan: [{ id: 'i_beam', qty: 1 }] }),
+      B('b3', 's_fell', '어르신 점심 나눔', '봉사부', t, '11:00', '13:30', { pre: 60, post: 30, who: '박보기 집사', phone: '010-0000-0012', people: 70, setup: 'banquet', plan: [{ id: 'i_urn', qty: 2 }, { id: 'i_chair', qty: 30 }], tasks: prep, staff: '이가상 집사' }),
+      B('b4', 's_edu1', '청년부 소모임', '청년부', t, '19:30', '21:30', { people: 18 }), B('b5', 's_main', '찬양팀 연습', '찬양팀', t, '20:00', '22:00', { plan: [{ id: 'i_mic', qty: 4 }] }),
+      B('b6', 's_edu', '학부모 간담회', '유초등부', d(2), '19:00', '20:30', { status: 'ask', who: '최모형 집사', phone: '010-0000-0013', people: 45, memo: '책상을 모둠으로 놓아 주시면 좋겠습니다', plan: [{ id: 'i_mic', qty: 3 }], src: 'ask:q_s1' }), B('b7', 's_edu2', '새가족 공부', '새가족부', d(2), '19:30', '21:00', { people: 12 }),
+      B('b8', 's_main', '주일 낮 예배', '예배부', sun, '11:00', '12:20', { pre: 60 }), B('b9', 's_fell', '주일 점심', '여선교회', sun, '12:20', '14:00', { people: 100 }), B('b10', 's_edu1', '유초등부 예배', '유초등부', sun, '09:30', '10:50'), B('b11', 's_edu2', '중고등부 예배', '중고등부', sun, '09:30', '10:50'), B('b12', 's_sem', '당회', '당회', sun, '14:30', '16:00'),
+      B('b13', 's_sem', '성경 공부', '남선교회', d(1), '19:30', '21:00', { series: 'g_1' }), B('b14', 's_sem', '성경 공부', '남선교회', d(8), '19:30', '21:00', { series: 'g_1' }), B('b15', 's_sem', '성경 공부', '남선교회', d(15), '19:30', '21:00', { series: 'g_1' })
+    ];
+    var loans = [{ id: 'l1', itemId: 'i_table', qty: 6, who: '정가명 집사', dept: '남선교회', phone: '010-0000-0014', outAt: at(-9, 10), due: d(-2), memo: '야외 예배' }, { id: 'l2', itemId: 'i_tent', qty: 1, who: '한보기 청년', dept: '청년부', phone: '010-0000-0015', outAt: at(-1, 14), due: d(1) }, { id: 'l3', itemId: 'i_beam', qty: 1, who: '최모형 집사', dept: '유초등부', outAt: at(-20, 9), due: d(-18), backs: [{ id: 'k1', at: at(-18, 12), qty: 1, cond: 'ok' }] }];
+    var trips = [{ id: 'r1', carId: 'c_van', title: '어르신 모셔 오기', dept: '봉사부', place: '예시동 일대', driver: '오견본 집사', date: t, start: '09:30', end: '11:00', status: 'ok' }, { id: 'r2', carId: 'c_van', title: '병원 심방', dept: '교구', place: '예시병원', driver: '이가상 집사', date: d(-1), start: '14:00', end: '16:30', status: 'ok' }, { id: 'r3', carId: 'c_van', title: '주일 새벽 운행', dept: '차량부', place: '1노선', driver: '오견본 집사', date: d(-4), start: '08:30', end: '10:30', status: 'ok', kmOut: 48210, kmIn: 48246, fuel: 50000 }, { id: 'r4', carId: 'c_bus', title: '청년부 나들이', dept: '청년부', place: '예시수목원', who: '한보기 청년', phone: '010-0000-0015', people: 21, date: d(6), start: '09:00', end: '18:00', status: 'ask' }];
+    var db = SP.normalize({ settings: { me: '이가상 집사', church: '예시교회', onboarded: true }, spaces: S, items: I, books: books, loans: loans, cars: [{ id: 'c_van', name: '승합차', plate: '00가 0000', seats: 12, km: 48210, note: '열쇠는 사무실 열쇠함 3번' }, { id: 'c_bus', name: '25인승 버스', plate: '00나 0000', seats: 25, km: 91340 }], trips: trips, fixes: [{ id: 'f1', kind: 'item', target: 'i_spk', title: '이동식 스피커 잡음', level: 'normal', status: 'doing', who: '방송실', at: at(-3, 10) }, { id: 'f2', kind: 'space', target: 's_fell', title: '친교실 온풍기가 안 켜짐', level: 'urgent', status: 'open', at: at(-1, 9) }] });
+    ['spaces', 'items', 'books', 'loans', 'cars', 'trips', 'fixes'].forEach(function (k) { db[k].forEach(function (x) { x.sample = true; }); }); return db;
+  }
+  SP.Sample = { build: build };
+})(typeof window !== 'undefined' ? window : globalThis);

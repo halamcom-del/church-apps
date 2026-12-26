@@ -131,6 +131,10 @@
       return { eventId: e.id, title: ED.scrub(ED.eventTitle(e)), dept: ED.deptLabel(db, e.dept), start: e.start, end: e.end, time: e.time, place: ED.scrub(e.place), note: ED.scrub(e.bulletin) };
     }) };
   }
+  /* 교회 공간·비품(10호)으로: 이름·부서·장소·날짜와 시각만. 봉사자·예산·메모는 넣지 않음 */
+  function bookingPack(db, events) {
+    return { format: 'church-apps.booking', v: 1, from: 'edu', by: ED.scrub(db.settings.pastor), sentAt: ED.nowIso(), asks: events.map(function (e) { return { ref: e.id, title: ED.scrub(ED.eventTitle(e)), dept: ED.deptLabel(db, e.dept), place: ED.scrub(e.place), date: e.start, start: e.time, endDate: e.end, end: e.endTime }; }) };
+  }
   /* 교회 재정(8호)으로: 청구·승인·정산한 지출만. 메모·연락처·사진은 넣지 않음 */
   function spendAmt(b) { return b.status === 'settled' ? b.spent : b.requested || b.planned; }
   function spendable(db) { return ED.ofYear(ED.scope(db).budgets, db.settings.fiscalYear).filter(function (b) { return b.status !== 'planned' && spendAmt(b) > 0; }).sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? 1 : -1; }); }
@@ -139,5 +143,5 @@
       var e = ED.byId(db.events, b.eventId); return { id: b.id, title: ED.scrub(b.title), dept: ED.deptLabel(db, b.dept), category: ED.scrub(b.category), event: e ? ED.scrub(ED.eventTitle(e)) : '', amt: spendAmt(b), date: b.date, receipt: !!(b.receipt || b.photos.length || b.remotePhoto), spent: b.status === 'settled' };
     }) };
   }
-  ED.Exchange = { spendAmt: spendAmt, spendable: spendable, spendPack: spendPack, FORMAT: FORMAT, pack: pack, fileName: fileName, read: read, preview: preview, apply: apply, diff: diff, eventsPack: eventsPack, titleOf: titleOf };
+  ED.Exchange = { spendAmt: spendAmt, spendable: spendable, spendPack: spendPack, FORMAT: FORMAT, pack: pack, fileName: fileName, read: read, preview: preview, apply: apply, diff: diff, eventsPack: eventsPack, bookingPack: bookingPack, titleOf: titleOf };
 })(typeof window !== 'undefined' ? window : globalThis);

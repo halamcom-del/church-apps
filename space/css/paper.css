@@ -1,0 +1,21 @@
+/* =========================================================================
+   교회 공간·비품 1.0 — 종이 (주간표 · 문 앞 안내 · 세팅지 · 장부 · QR 이름표)
+   흑백 프린터에서도 읽히도록 색 대신 굵기와 선으로 가름
+   ========================================================================= */
+@media print {
+  body.printing { background: #fff; } body.printing > *:not(.print-root) { display: none !important; } body.printing > .print-root { display: block; }
+}
+.rp { color: #111; font-size: 11pt; line-height: 1.5; color-scheme: light; } .rp h1 { font-size: 20pt; font-weight: 820; } .rp h2 { font-size: 13pt; font-weight: 780; margin: 6mm 0 2mm; break-after: avoid; } .rp .none { color: #444; margin: 4mm 0; } .rp small { display: block; font-size: .82em; color: #444; font-weight: 500; }
+.rh { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; padding-bottom: 2.5mm; border-bottom: 2.5px solid #111; margin-bottom: 4mm; } .rh > span { white-space: nowrap; font-weight: 650; } .rf-p { margin-top: 6mm; font-size: 9pt; color: #444; text-align: right; }
+.rp table { width: 100%; border-collapse: collapse; } .rp :is(th, td) { border: 1px solid #777; padding: 1.8mm 2mm; text-align: left; vertical-align: top; } .rp th { font-weight: 720; } .rp thead th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .rp thead { display: table-header-group; } .rp tr { break-inside: avoid; } .rp .sum td { font-weight: 780; border-top: 2px solid #111; }
+.wk { table-layout: fixed; font-size: 10pt; line-height: 1.35; } .wk th:first-child { width: 26mm; } .wk td p + p { margin-top: 1.5mm; padding-top: 1.5mm; border-top: 1px dotted #888; }
+.rp .kv { display: table; margin-bottom: 2mm; } .rp .kv th { width: 30mm; background: #f3f3f3; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .bx { width: 12mm; } .bx i, .ck i { display: inline-grid; place-items: center; width: 4.5mm; height: 4.5mm; border: 1.4px solid #111; font-style: normal; font-weight: 800; line-height: 1; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8mm; } .ck { list-style: none; margin: 0; padding: 0; } .ck li { display: flex; gap: 2.5mm; align-items: center; padding: 1.6mm 0; border-bottom: 1px solid #bbb; } .ck i { flex: 0 0 auto; } .sg { margin-top: 10mm; text-align: right; }
+/* 문 앞 */
+.door .dc { font-size: 14pt; font-weight: 650; } .door h1 { font-size: 46pt; line-height: 1.12; letter-spacing: -.03em; } .door .dd { font-size: 17pt; font-weight: 650; padding-bottom: 4mm; border-bottom: 5px solid #111; margin-bottom: 4mm; } .dr { list-style: none; margin: 0; padding: 0; } .dr li { display: flex; gap: 7mm; padding: 4mm 0; border-bottom: 1px solid #999; font-size: 21pt; line-height: 1.25; font-weight: 720; break-inside: avoid; } .dr b { flex: 0 0 48mm; } .dr i { font-style: normal; font-weight: 500; } .door.week h2 { font-size: 14pt; margin: 5mm 0 0; } .door.week .dr li { font-size: 14pt; padding: 1.8mm 0; } .door.week .dr b { flex-basis: 34mm; }
+.dq { display: flex; align-items: center; gap: 6mm; margin-top: 8mm; break-inside: avoid; } .dq .qr { width: 32mm; } .dq b { display: block; font-size: 13pt; }
+/* 이름표 */
+.tags-p { display: grid; gap: 0; } .tg { border: 1px dashed #999; display: flex; align-items: center; break-inside: avoid; overflow: hidden; } .tg b { display: block; font-weight: 820; line-height: 1.2; } .tg span { display: block; } .tg .qr { flex: 0 0 auto; }
+.tags-p.big { grid-template-columns: 1fr 1fr; } .big .tg { flex-direction: column; justify-content: center; text-align: center; height: 134mm; gap: 4mm; padding: 6mm; } .big .qr { width: 66mm; } .big b { font-size: 24pt; }
+.tags-p.mid { grid-template-columns: 1fr 1fr; } .mid .tg { height: 44mm; gap: 3mm; padding: 3mm; } .mid .qr { width: 37mm; } .mid b { font-size: 15pt; }
+.tags-p.small { grid-template-columns: repeat(3, 1fr); font-size: 8pt; } .small .tg { height: 33.5mm; gap: 1mm; padding: 1.5mm; } .small .qr { width: 29mm; } .small b { font-size: 10pt; }

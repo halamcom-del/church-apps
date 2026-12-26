@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var NC = root.NC, esc = NC.esc, I = NC.icon, V = NC.Views, R = NC.Reports;
-  var VERSION = '2.4.2';
+  var VERSION = '2.5.0';
   var WIDE_Q = '(min-width: 1100px)';
 
   var App = NC.App = {
@@ -447,7 +447,7 @@
   /* ---------------------------------------------------------------- 시트: 새가족 더보기 */
   function ncMoreSheet(n) {
     var B = function (act, icon, label, cls, v) { return '<button class="btn block' + (cls ? ' ' + cls : '') + '" type="button" data-sheet-act="' + act + '" data-id="' + esc(n.id) + '"' + (v ? ' data-v="' + v + '"' : '') + '>' + I(icon) + label + '</button>'; };
-    var body = '<div class="sheet-list">' + B('barnabas', 'send', '바나바 카드 보내기') + B('mokjang', 'users', '목장 수첩(1호)으로 보내기') +
+    var body = '<div class="sheet-list">' + B('barnabas', 'send', '바나바 카드 보내기') + B('mokjang', 'users', '목장 수첩(1호)으로 보내기') + B('people', 'users', '교인 명부(11호)로 보내기') +
       B('fam-add', 'userplus', '가족 더하기·잇기') + (n.familyId ? B('fam-unlink', 'x', '가족 묶음에서 빼기') : '') +
       '<h3 class="month">알림 미루기</h3>' + B('snooze-sheet', 'clock', NC.isSnoozed(n) ? '다시 알려 줄 날 바꾸기 (' + esc(NC.fmtShort(n.snoozeUntil)) + ')' : '다시 알려 주기 — 1주·2주·1달·날짜') +
       (n.status === 'active' ? B('pause', 'pause', '잠시 쉼 — 기한 없이 알림 끄기') : '') +
@@ -473,6 +473,15 @@
       return confirmSheet('목장 수첩으로 보내기', esc(n.name) + '님은 아직 정착 완료 전입니다. 그래도 목자에게 먼저 보낼까요?', '보내기').then(function (ok) { if (ok) reallySend([n]); });
     }
     reallySend([n]);
+  }
+  /* 11호 교인 명부로: 가족이 있으면 함께. 같은 기기면 우편함, 아니면 파일 */
+  function sendToPeople(n) {
+    var L = [n].concat(NC.familyOf(App.db, n).filter(function (m) { return m.status !== 'left'; })), near = !!(root.Family && Family.here()), notYet = L.filter(function (m) { return m.stage !== 'settled'; });
+    openSheet('교인 명부로 보내기', '<p class="confirm-text">' + esc(L.map(function (m) { return m.name + (m.relation ? '(' + m.relation + ')' : ''); }).join(', ')) + '</p>' + (notYet.length ? '<p class="hint">' + esc(notYet.map(function (m) { return m.name; }).join(', ')) + '님은 아직 정착 완료 전입니다.</p>' : '') + '<p class="hint">이름·연락처·가족 관계·사는 곳·목장·등록일만 나갑니다. 오시게 된 계기, 기도제목, 메모와 사진은 나가지 않습니다. 다시 보내도 두 번 들어가지 않습니다.</p>', function () {
+      var pkg = R.peoplePack(App.db, L), done = function () { L.forEach(function (m) { NC.logActivity(m, { type: 'note', note: '교인 명부로 보냄', by: App.db.settings.pastor }); }); flush(); refresh(); };
+      if (near && Family.sendFrom('newcomer', 'people', pkg)) { done(); toast(L.length + '명을 보냈습니다. 교인 명부를 열면 받습니다', '열기', function () { location.href = '../people/'; }); return; }
+      shareFile(JSON.stringify(pkg), R.safeName('교인명부로-' + n.name + '-' + NC.todayISO()) + '.newfamily.json', 'application/json').then(function (ok) { if (ok) { done(); toast('보냈습니다. 교인 명부의 "받은 명단"에서 엽니다'); } });
+    }, { ok: near ? '이 기기의 교인 명부로 보내기' : '파일로 보내기' });
   }
   function reallySend(list) {
     var pkg = R.mokjangPack(App.db, list);
@@ -707,6 +716,7 @@
       case 'sun-date': u.sunday.date = d.v; refresh(); break;
       case 'bulk-msg': bulkSheet(d.v, d.date); break;
       case 'to-mokjang': if (n) sendToMokjang(n); break;
+      case 'to-people': if (n) sendToPeople(n); break;
       case 'tl-edit': { if (!n) return; var t = n.timeline.filter(function (x) { return x.id === d.sub; })[0]; if (t) tlEditSheet(n, t); break; }
       case 'new-visit': visitSheet(null, { ncId: id }); break;
       case 'edit-visit': { var v = vOf(id); if (v) visitSheet(v); break; }
@@ -822,6 +832,7 @@
       }
       case 'barnabas': if (n) { closeSheet(); if (!n.barnabas) toast('담당 바나바가 아직 없습니다. 기본 정보에서 정해 주세요'); shareText('바나바 카드', R.barnabasCard(db, n)); } break;
       case 'mokjang': if (n) { closeSheet(); sendToMokjang(n); } break;
+      case 'people': if (n) { closeSheet(); sendToPeople(n); } break;
       case 'reactivate': if (n) { closeSheet(); withUndo('다시 함께 갑니다', function () { n.status = 'active'; n.snoozeUntil = ''; n.snoozeReason = ''; n.snoozedAt = ''; n.stageEnteredAt = NC.now().toISOString(); }); } break;
       case 'left': if (n) { closeSheet(); withUndo(n.name + '님을 "연락 끊김"으로 옮겼습니다', function () { n.status = 'left'; NC.logActivity(n, { type: 'note', note: '연락 끊김·다른 교회', by: s.pastor }); }); } break;
       case 'del-nc': if (n) { closeSheet(); go('#/people'); withUndo(n.name + '님 기록을 지웠습니다', function () { NC.unlinkFamily(db, n); db.newcomers = db.newcomers.filter(function (x) { return x.id !== n.id; }); db.visits.forEach(function (v) { if (v.linkedNewcomerId === n.id) v.linkedNewcomerId = ''; }); }); } break;

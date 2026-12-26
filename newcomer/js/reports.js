@@ -223,6 +223,13 @@
       })
     };
   }
+  /* ---------------------------------------------------------- 11호 교인 명부로
+     이름·연락처·가족 관계·사는 곳·목장·등록일만. 계기·신앙·기도제목·메모·사진은 넣지 않음 */
+  function peoplePack(db, list) {
+    return { format: 'church-apps.newfamily', v: 1, from: 'newcomer', by: db.settings.pastor || '', sentAt: NC.now().toISOString(), members: list.filter(Boolean).map(function (n) {
+      return { ref: n.id, fam: n.familyId || '', name: n.name, rel: n.relation || '', phone: n.phone, birth: '', year: n.birthYear || '', address: n.area || '', group: n.mokjang || '', joined: NC.dayOf(n.registeredAt), kids: n.childrenDept.map(NC.deptLabel).join(', ') };
+    }) };
+  }
   function mokjangFileName(pkg) {
     var fam = pkg.members.length > 1 && pkg.members[0].familyKey && pkg.members.every(function (m) { return m.familyKey === pkg.members[0].familyKey; });
     var who = pkg.members.length === 1 ? pkg.members[0].name : fam ? pkg.members[0].name + '-가족' + pkg.members.length + '명' : pkg.members.length + '명';
@@ -302,7 +309,7 @@
   function isBackup(o) { return !!(o && typeof o === 'object' && (o.app === 'newcomer-care' || o.app === 'newcomer-care-tracker' || Array.isArray(o.newcomers) || (o.data && Array.isArray(o.data.newcomers)))); }
 
   NC.Reports = { markdown: markdown, weeklyReportHtml: weeklyReportHtml, groupChatText: groupChatText, barnabasCard: barnabasCard,
-    mokjangPack: mokjangPack, mokjangFileName: mokjangFileName, MOKJANG_FORMAT: MOKJANG_FORMAT,
+    mokjangPack: mokjangPack, peoplePack: peoplePack, mokjangFileName: mokjangFileName, MOKJANG_FORMAT: MOKJANG_FORMAT,
     newcomerCSV: newcomerCSV, visitCSV: visitCSV, csvCell: csvCell, ics: ics, careListHtml: careListHtml,
     backupObj: backupObj, isBackup: isBackup, safeName: safeName, visitPlace: visitPlace, settleTablesHtml: settleTablesHtml };
 })(typeof window !== 'undefined' ? window : globalThis);

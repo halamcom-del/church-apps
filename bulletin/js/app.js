@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   var WB = root.WB, R = WB.Reports, X = WB.Exchange, esc = WB.esc, I = WB.icon, V = WB.Views, Paper = WB.Paper;
-  var VERSION = '1.2.1';
+  var VERSION = '1.3.0';
   var SHARE_DEFAULT = { prayers: false, duties: false, people: true, texts: true };
 
   var App = WB.App = {
@@ -300,7 +300,7 @@
       if (!ok) { App.db = WB.normalize(JSON.parse(snap)); refresh(); return null; }
       if (inc.mail) Family.clearFrom(from, 'bulletin');
       App.incoming = null;
-      go(res.ids.length === 1 ? '#/b/' + res.ids[0] + (from === 'edu' || from === 'finance' ? '/news' : '/order') : '#/');
+      go(res.ids.length === 1 ? '#/b/' + res.ids[0] + (X.NEWS[from] ? '/news' : '/order') : '#/');
       toast(X.FROM[from].app + '에서 ' + res.done + '가지를 넣었습니다', '되돌리기', function () { restoreSnap(snap); if (inc.mail && !Family.peekFrom(from, 'bulletin')) Family.sendFrom(from, 'bulletin', inc.pkg); if (App.route.name === 'home') refresh(); });
       return res;
     });

@@ -1,0 +1,14 @@
+/* =========================================================================
+   교인 명부 1.0 — 종이 (주소록 · 한 달 달력 · 심방 카드 · 받은 명단)
+   흑백 프린터에서도 읽히도록 색 대신 굵기와 선으로 가름
+   ========================================================================= */
+@media print {
+  body.printing { background: #fff; } body.printing > *:not(.print-root) { display: none !important; } body.printing > .print-root { display: block; }
+}
+.rp { color: #111; font-size: 11pt; line-height: 1.5; color-scheme: light; } .rp h1 { font-size: 20pt; font-weight: 820; } .rp h2 { font-size: 13pt; font-weight: 780; margin: 6mm 0 2mm; break-after: avoid; } .rp .none { color: #444; margin: 4mm 0; } .rp small { display: block; font-size: .82em; color: #444; font-weight: 500; }
+.rh { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; padding-bottom: 2.5mm; border-bottom: 2.5px solid #111; margin-bottom: 4mm; } .rh > span { white-space: nowrap; font-weight: 650; } .rf-p { margin-top: 6mm; font-size: 9pt; color: #444; text-align: right; }
+.rp table { width: 100%; border-collapse: collapse; } .rp :is(th, td) { border: 1px solid #777; padding: 1.8mm 2mm; text-align: left; vertical-align: top; } .rp th { font-weight: 720; } .rp thead th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .rp thead { display: table-header-group; } .rp tr { break-inside: avoid; } .rp .sum td { font-weight: 780; border-top: 2px solid #111; }
+.rp li small, .rp p small { display: inline; } .rp .kv th { width: 26mm; } .rp .kv { display: table; }
+.bk { columns: 2; column-gap: 8mm; } .hm { break-inside: avoid; border-top: 1.4px solid #111; padding: 2mm 0 3mm; } .hm > b { font-size: 13pt; font-weight: 800; } .hm > em { float: right; font-style: normal; font-size: 10pt; } .hm .ad { display: block; font-size: 9.5pt; color: #333; } .hm ul { list-style: none; margin: 1mm 0 0; padding: 0; } .hm li { display: flex; gap: 3mm; align-items: baseline; } .hm li span { flex: 1; font-weight: 650; } .hm li small { font-weight: 500; } .hm li i { font-style: normal; font-size: 9.5pt; color: #333; } .hm li em { flex: 0 0 auto; min-width: 29mm; text-align: right; font-style: normal; font-variant-numeric: tabular-nums; }
+.cal table { table-layout: fixed; } .cal .rh { margin-bottom: 2.5mm; } .cal th { text-align: center; padding: 1mm; } .cal td { height: 24mm; padding: 1.2mm 1.5mm; font-size: 10pt; line-height: 1.3; } .cal td b { font-size: 12pt; } .cal .sun b { text-decoration: underline; } .cal .off { background: #f5f5f5; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .cal td p { font-weight: 680; } .cal .k-memorial { font-weight: 500; }
+.rp .ev { list-style: none; margin: 0; padding: 0; } .rp .ev li { padding: 1.4mm 0; border-bottom: 1px solid #bbb; } .rp .ev b { display: inline-block; min-width: 26mm; } .wl { height: 9mm; border-bottom: 1px solid #999; margin: 0; }

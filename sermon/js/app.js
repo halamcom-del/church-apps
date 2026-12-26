@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var SB = root.SB, R = SB.Reports, B = SB.Bible, esc = SB.esc, I = SB.icon, V = SB.Views;
-  var VERSION = '2.5.0';
+  var VERSION = '2.5.1';
   var WIDE_Q = '(min-width: 1100px)';
 
   var wide = root.matchMedia && matchMedia(WIDE_Q).matches;

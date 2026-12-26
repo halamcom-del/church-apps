@@ -1,6 +1,6 @@
 /* 교회 재정 1.0 — service worker (오프라인 우선)
    버전을 올리면 새 캐시를 받고, 앱이 "새 버전" 알림을 띄웁니다. */
-var VERSION = 'finance-1.0.1';
+var VERSION = 'finance-1.0.2';
 var SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/tokens.css', 'css/app.css', 'css/face.css',

@@ -1,6 +1,6 @@
 /* =========================================================================
    주보 만들기 1.0 — exchange (다른 교회 앱에서 받기 · docs/exchange-주보.md)
-   5호 예배 순서 / 2호 찬양 곡 / 6호 교육부서 행사 / 8호 헌금 보고(항목별 합계만)
+   5호 예배 순서 / 2호 찬양 곡 / 6호 교육부서 행사 / 8호 헌금 보고(항목별 합계만) / 10호 모임 장소
    1) read  : 받은 묶음을 검사하고 필요한 칸만 남김
    2) plan  : 지금 주보와 견주어 "무엇이 바뀌는지" 목록을 만듦 (db는 그대로)
    3) apply : 고른 것만 넣음
@@ -13,9 +13,12 @@
     planner: { key: 'planner', app: '절기 설교 플래너', what: '예배 순서' },
     conti: { key: 'conti', app: '찬양 콘티', what: '찬양 곡' },
     edu: { key: 'edu', app: '교육부서 운영', what: '행사 소식' },
-    finance: { key: 'finance', app: '교회 재정', what: '헌금 보고' }
+    finance: { key: 'finance', app: '교회 재정', what: '헌금 보고' },
+    space: { key: 'space', app: '교회 공간·비품', what: '모임 장소' }
   };
-  var FORMATS = { 'church-apps.service': 'planner', 'church-apps.songs': 'conti', 'church-apps.events': 'edu', 'church-apps.offering': 'finance' };
+  var FORMATS = { 'church-apps.service': 'planner', 'church-apps.songs': 'conti', 'church-apps.events': 'edu', 'church-apps.offering': 'finance', 'church-apps.places': 'space' };
+
+  var NEWS = { edu: 1, finance: 1, space: 1 }; /* 광고로 들어가는 것 */
 
   function t(v, n) { return WB.oneLine(WB.str(v, n || 120)); }
   function date(v) { return WB.isISO(v) ? v : ''; }
@@ -38,6 +41,7 @@
       var a = date(r.start), z = date(r.end), rows = WB.objs(r.rows, 40).map(function (x) { return { name: t(x.name, 30), amt: amount(x.amt) }; }).filter(function (x) { return x.name && x.amt; });
       return { id: t(r.id, 80), date: a && z && a <= z ? a : z, end: z, rows: rows };
     }).filter(function (r) { return r.end && r.rows.length; });
+    if (from === 'space') { var w = o.week || {}, wa = date(w.start), wz = date(w.end); list = [{ id: t(w.id, 40) || wa, date: wa, end: wz >= wa ? wz : wa, rows: WB.objs(o.rows, 60).map(function (r) { return { date: date(r.date), time: WB.normTime(r.start, ''), title: t(r.title, 60), place: t(r.place, 40) }; }).filter(function (r) { return r.date && r.title && r.place; }) }].filter(function (x) { return x.rows.length; }); }
     list = list.filter(function (x) { return x.date; });
     return { from: from, app: FROM[from].app, what: FROM[from].what, list: list };
   }
@@ -56,6 +60,11 @@
     else if (k === 'benediction' && /주기도/.test(text)) title = text;
     else title = text;
     return { kind: k, title: title, ref: ref, num: WB.str(o.num).replace(/\D/g, '').slice(0, 4), person: t(o.person, 60) };
+  }
+  function placesText(x) {
+    var md = function (d) { return WB.fmtMD(d).replace(/ (.)요일$/, '($1)'); }, last = '', L = [];
+    x.rows.forEach(function (r) { var s = (r.date !== last ? md(r.date) + ' ' : '') + (r.time ? WB.timeKo(r.time) + ' ' : '') + r.title + ' - ' + r.place; if (r.date !== last) L.push([s]); else L[L.length - 1].push(s); last = r.date; });
+    var out = '모임 장소 안내 : ' + L.map(function (d) { return d.join(', '); }).join(' / '); return out.length > 1400 ? out.slice(0, 1380).replace(/[,\/][^,\/]*$/, '') + ' / 그 밖은 문 앞 안내를 봐 주세요' : out;
   }
   function eventText(e) {
     var md = function (d) { return WB.fmtMD(d).replace(/ (.)요일$/, '($1)'); }, when = md(e.date) + (e.end !== e.date ? ' ~ ' + md(e.end) : '');
@@ -96,7 +105,7 @@
     opts = opts || {};
     var entries = [];
     norm.list.forEach(function (x, n) {
-      if (norm.from === 'edu' || norm.from === 'finance') return;
+      if (NEWS[norm.from]) return;
       var b = findTarget(db, norm.from, x), out = { changes: [], same: 0 };
       var e = { n: n, x: x, targetId: b ? b.id : '', isNew: !b, date: x.date, name: b ? b.name : x.type };
       if (!b) { out.changes.push({ key: 'new', label: '새 주보를 만들어 넣습니다', was: '', to: [x.title, x.scripture, x.songs && x.songs.length ? x.songs.length + '곡' : '', x.order && x.order.length ? '예배 순서 ' + x.order.length + '가지' : ''].filter(Boolean).join(' · ') || x.type, mode: 'new', on: x.date >= WB.todayISO() }); }
@@ -127,11 +136,11 @@
       }
       e.changes = out.changes; e.same = out.same; entries.push(e);
     });
-    if (norm.from === 'edu' || norm.from === 'finance') {
+    if (NEWS[norm.from]) {
       var tg = opts.targetId ? WB.byId(db.bulletins, opts.targetId) : WB.focus(db) || WB.upcoming(db)[0] || null;
       var day = tg ? tg.date : WB.nextSundayISO(), o2 = { changes: [], same: 0 }, late = 0;
       norm.list.slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).forEach(function (x) {
-        var money = norm.from === 'finance', src = money ? 'offering:' + (x.id || x.end) : 'edu:' + (x.id || x.title + x.date), text = money ? offeringText(x) : eventText(x), until = money ? day : x.end, had = tg ? tg.ads.filter(function (a) { return a.src === src; })[0] : null;
+        var money = norm.from === 'finance', room = norm.from === 'space', src = money ? 'offering:' + (x.id || x.end) : room ? 'places:' + x.id : 'edu:' + (x.id || x.title + x.date), text = money ? offeringText(x) : room ? placesText(x) : eventText(x), until = money ? day : x.end, had = tg ? tg.ads.filter(function (a) { return a.src === src; })[0] : null;
         var twin = !had && tg ? tg.ads.filter(function (a) { return a.text.trim() === text; })[0] : null;
         if (twin) { o2.same++; return; }
         if (!money && x.end < day) { late++; return; }
@@ -201,10 +210,10 @@
   /* 우편함에 온 것 */
   function waiting() {
     var F = root.Family; if (!F || !F.peekFrom) return [];
-    return ['planner', 'conti', 'edu', 'finance'].map(function (k) {
+    return ['planner', 'conti', 'edu', 'finance', 'space'].map(function (k) {
       var pkg = F.peekFrom(k, 'bulletin'), n = pkg ? read(pkg) : null;
       return n && n.from === k && n.list.length ? { from: k, app: n.app, what: n.what, count: n.list.length, pkg: pkg, norm: n } : null;
     }).filter(Boolean);
   }
-  WB.Exchange = { FROM: FROM, isPackage: function (o) { return !!kindOfPackage(o); }, read: read, plan: plan, apply: apply, defaults: defaults, keyOf: keyOf, eventText: eventText, offeringText: offeringText, waiting: waiting, findTarget: findTarget };
+  WB.Exchange = { FROM: FROM, NEWS: NEWS, placesText: placesText, isPackage: function (o) { return !!kindOfPackage(o); }, read: read, plan: plan, apply: apply, defaults: defaults, keyOf: keyOf, eventText: eventText, offeringText: offeringText, waiting: waiting, findTarget: findTarget };
 })(typeof window !== 'undefined' ? window : globalThis);

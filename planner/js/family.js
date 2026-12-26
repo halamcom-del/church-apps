@@ -17,7 +17,9 @@
     { key: 'edu', name: '교육부서 운영', who: '교육부서 담당', color: '#A8482B' },
     { key: 'bulletin', name: '주보 만들기', who: '주보 담당', color: '#46525E' },
     { key: 'finance', name: '교회 재정', who: '회계·계수위원', color: '#4F2D82' },
-    { key: 'guide', name: '목장 교안', who: '교역자·목자', color: '#7A5C00' }
+    { key: 'guide', name: '목장 교안', who: '교역자·목자', color: '#7A5C00' },
+    { key: 'space', name: '교회 공간·비품', who: '공간·비품 관리', color: '#006A94' },
+    { key: 'people', name: '교인 명부', who: '교역자', color: '#A02C56' }
   ];
 
   function loc() { return root.location || { protocol: '', pathname: '' }; }
@@ -25,7 +27,7 @@
   function here() {
     var l = loc();
     if (!/^https?:$/.test(l.protocol)) return null;
-    var m = String(l.pathname).match(/\/(mokjang|conti|sermon|newcomer|planner|edu|bulletin|finance|guide)\/(index\.html)?$/);
+    var m = String(l.pathname).match(/\/(mokjang|conti|sermon|newcomer|planner|edu|bulletin|finance|guide|space|people)\/(index\.html)?$/);
     return m ? m[1] : null;
   }
   function others(current) {
@@ -115,6 +117,18 @@
       thanksgiving: '감사 질문으로 한 해를 함께 돌아보세요',
       parents: '가정 이야기를 나눌 질문을 골라 보세요',
       _: '이 날에 맞춰 목장 교안을 미리 보내 두세요'
+    },
+    space: {
+      christmas: '성탄 행사에 쓸 공간과 비품을 미리 잡아 두세요',
+      yearend: '송구영신 예배는 끝 시각을 다음 날로 적어 두세요',
+      newyear: '새해 모임 시간이 바뀐 부서에 신청 링크를 새로 보내 주세요',
+      _: '이 날 쓸 공간과 비품이 겹치지 않는지 확인하세요'
+    },
+    people: {
+      parents: '연로하신 부모님이 계신 가정에 안부를 전해 보세요',
+      children: '아이가 있는 가정의 생일과 연락처를 확인하세요',
+      newyear: '새해에 직분과 소속이 바뀐 분을 고쳐 두세요',
+      _: '이 날 연락드릴 가정을 미리 살펴보세요'
     }
   };
   /* 오늘부터 days일 안의 가장 가까운 특별한 날 하나와 앱별 한 줄 */

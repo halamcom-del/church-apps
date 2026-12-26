@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var FN = root.FN, esc = FN.esc, I = FN.icon, V = FN.Views, R = FN.Reports, X = FN.Exchange, S = FN.Store, F = V.field;
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
 
   var App = FN.App = {
     VERSION: VERSION, db: FN.emptyDB(), season: null, seasonFixed: false, installPrompt: null, wide: false, route: { name: 'home', id: '', q: {} },
